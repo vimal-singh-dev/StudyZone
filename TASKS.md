@@ -3,11 +3,11 @@
 ## Milestone 1: Foundation & Planning
 - [x] Inspect workspace and local toolchain
 - [x] Initialize Git repository and connect `origin` (`https://github.com/vimal-singh-dev/StudyZone.git`)
-- [ ] Phase 0: Market Research & Feasibility (`docs/PHASE_0_MARKET_RESEARCH.md`)
-- [ ] Phase 1: PRD, SRS, Personas, User Stories, Acceptance Criteria, Roadmap (`docs/PHASE_1_REQUIREMENTS_AND_PLANNING.md`)
-- [ ] Phase 2: Modular Monolith Architecture, ADRs, Sequence & Deployment Diagrams (`docs/PHASE_2_ARCHITECTURE.md`, `ARCHITECTURE_DECISIONS.md`)
-- [ ] Database Schema & ER Design (`docs/DATABASE_DESIGN.md`)
-- [ ] Phase 3: UI/UX & Japanese Minimalism Design System (`docs/DESIGN_SYSTEM.md`)
+- [x] Phase 0: Market Research & Feasibility (`docs/PHASE_0_MARKET_RESEARCH.md`)
+- [x] Phase 1: PRD, SRS, Personas, User Stories, Acceptance Criteria, Roadmap (`docs/PHASE_1_REQUIREMENTS_AND_PLANNING.md`)
+- [x] Phase 2: Modular Monolith Architecture, ADRs, Sequence & Deployment Diagrams (`docs/PHASE_2_ARCHITECTURE.md`, `ARCHITECTURE_DECISIONS.md`)
+- [x] Database Schema & ER Design (`docs/DATABASE_DESIGN.md`)
+- [x] Phase 3: UI/UX & Japanese Minimalism Design System (`docs/DESIGN_SYSTEM.md`)
 
 ## Milestone 2: Monorepo Initialization (Phase 4)
 - [ ] Create monorepo directory structure (`frontend/`, `backend/`, `infrastructure/`, `tests/`, `scripts/`, `docs/`, `.github/workflows/`)
