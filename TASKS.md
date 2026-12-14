@@ -16,7 +16,7 @@
 - [x] Configure Docker Compose (`docker-compose.yml`, `docker-compose.prod.yml`), `.env.example`, `README.md`
 
 ## Milestone 3: Core P0 Modules (Phases 5–11)
-- [ ] Phase 5: Identity, Authentication, RBAC, Branch-scoped & Tenant-scoped Authorization
+- [x] Phase 5: Identity, Authentication, RBAC, Branch-scoped & Tenant-scoped Authorization
 - [ ] Phase 6: Workspace (Buildings, Floors, Rooms, Zones) & Visual Floor Plan Editor (React Konva)
 - [ ] Phase 7: Live Visual Seat Management, Shift & Allocation Engine (PostgreSQL exclusion constraints)
 - [ ] Phase 8: Member Management, Membership Plans, Seat Transfers & Atomic Swaps
