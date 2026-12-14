@@ -1,9 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { apiFetch, ApiError } from "@/lib/api";
-import { User, Wrench, CheckCircle2, ArrowRightLeft, X, UserPlus, RefreshCw } from "lucide-react";
+import type { FloorElement } from "@/store/floor-editor-store";
+import { User, Wrench, CheckCircle2, ArrowRightLeft, X, UserPlus, RefreshCw, Map, LayoutGrid, ZoomIn, ZoomOut } from "lucide-react";
+
+const LiveFloorPlanCanvas = dynamic(() => import("@/components/live-floor-plan-canvas"), {
+  ssr: false,
+  loading: () => <div className="h-[520px] border border-border rounded-md bg-surface animate-pulse" />,
+});
 
 interface LiveAllocation {
   allocationId: string;
@@ -24,9 +31,19 @@ interface LiveSeat {
   seatType: string;
   physicalStatus: string;
   status: string;
+  xPos: number;
+  yPos: number;
+  width: number;
+  height: number;
+  rotation: number;
   hasPower: boolean;
   hasAc: boolean;
   allocations: LiveAllocation[];
+}
+
+interface RoomOption {
+  id: string;
+  name: string;
 }
 
 interface MemberOption {
@@ -51,6 +68,11 @@ interface PlanOption {
 
 export default function LiveFloorPlanPage() {
   const [branchId, setBranchId] = useState<string>("");
+  const [rooms, setRooms] = useState<RoomOption[]>([]);
+  const [roomId, setRoomId] = useState<string>("");
+  const [floorElements, setFloorElements] = useState<FloorElement[]>([]);
+  const [layoutMode, setLayoutMode] = useState<"actual" | "grid">("actual");
+  const [zoom, setZoom] = useState<number>(1);
   const [seats, setSeats] = useState<LiveSeat[]>([]);
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [shifts, setShifts] = useState<ShiftOption[]>([]);
@@ -70,13 +92,26 @@ export default function LiveFloorPlanPage() {
   const [changePlanId, setChangePlanId] = useState<string>("");
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function loadAll(bId?: string) {
+  async function loadAll(bId?: string, rId?: string) {
     const branches = await apiFetch<{ id: string }[]>("/branches");
     const activeBranch = bId || branchId || branches[0]?.id;
     if (!activeBranch) return;
     setBranchId(activeBranch);
+
+    const tree = await apiFetch<{ floors: { rooms: RoomOption[] }[] }[]>(
+      `/workspace/tree?branchId=${activeBranch}`
+    ).catch(() => []);
+    const flatRooms = tree.flatMap((b) => b.floors.flatMap((f) => f.rooms));
+    setRooms(flatRooms);
+    const activeRoom = rId !== undefined ? rId : roomId || flatRooms[0]?.id || "";
+    setRoomId(activeRoom);
+
     const [live, mems, sh, pl] = await Promise.all([
-      apiFetch<LiveSeat[]>(`/live-floor?branchId=${activeBranch}`),
+      apiFetch<LiveSeat[]>(
+        activeRoom
+          ? `/live-floor?branchId=${activeBranch}&roomId=${activeRoom}`
+          : `/live-floor?branchId=${activeBranch}`
+      ),
       apiFetch<MemberOption[]>(`/members?branchId=${activeBranch}`),
       apiFetch<ShiftOption[]>(`/shifts?branchId=${activeBranch}`),
       apiFetch<PlanOption[]>(`/membership-plans?branchId=${activeBranch}`),
@@ -85,6 +120,16 @@ export default function LiveFloorPlanPage() {
     setMembers(mems);
     setShifts(sh);
     setPlans(pl);
+
+    if (activeRoom) {
+      const fp = await apiFetch<{ elementsJson: string }>(`/floor-plans/room/${activeRoom}`).catch(() => null);
+      if (fp?.elementsJson) {
+        setFloorElements(JSON.parse(fp.elementsJson) as FloorElement[]);
+      } else {
+        setFloorElements([]);
+      }
+    }
+
     if (selected) {
       setSelected(live.find((s) => s.seatId === selected.seatId) || null);
     }
@@ -227,8 +272,49 @@ export default function LiveFloorPlanPage() {
     <AppShell title="Live Floor Plan">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 bg-surface border border-border rounded-md p-3">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-medium text-muted">Filter:</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {rooms.length > 0 && (
+              <select
+                value={roomId}
+                onChange={(e) => loadAll(branchId, e.target.value)}
+                className="h-8 px-2.5 rounded-sm border border-border bg-surface text-xs"
+              >
+                {rooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="flex rounded-sm border border-border overflow-hidden">
+              <button
+                onClick={() => setLayoutMode("actual")}
+                className={`px-2.5 py-1 inline-flex items-center gap-1 text-xs ${
+                  layoutMode === "actual" ? "bg-accent text-white font-medium" : "bg-surface text-muted"
+                }`}
+              >
+                <Map className="w-3.5 h-3.5" /> Actual Arrangement
+              </button>
+              <button
+                onClick={() => setLayoutMode("grid")}
+                className={`px-2.5 py-1 inline-flex items-center gap-1 text-xs ${
+                  layoutMode === "grid" ? "bg-accent text-white font-medium" : "bg-surface text-muted"
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" /> Grid View
+              </button>
+            </div>
+            {layoutMode === "actual" && (
+              <div className="flex items-center gap-1">
+                <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.15))} className="h-7 w-7 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+                <span className="font-mono px-1">{Math.round(zoom * 100)}%</span>
+                <button onClick={() => setZoom((z) => Math.min(2, z + 0.15))} className="h-7 w-7 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             {["ALL", "AVAILABLE", "ASSIGNED", "MAINTENANCE"].map((st) => (
               <button
                 key={st}
@@ -257,6 +343,17 @@ export default function LiveFloorPlanPage() {
               <div className="py-16 text-center text-xs text-muted">
                 No seats published yet. Go to Floor Editor to create and publish your reading room layout.
               </div>
+            ) : layoutMode === "actual" ? (
+              <LiveFloorPlanCanvas
+                elements={floorElements}
+                seats={filtered}
+                selectedSeatId={selected?.seatId ?? null}
+                zoom={zoom}
+                onSelectSeat={(seatId) => {
+                  const found = seats.find((s) => s.seatId === seatId);
+                  if (found) setSelected(found);
+                }}
+              />
             ) : (
               <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
                 {filtered.map((seat) => {

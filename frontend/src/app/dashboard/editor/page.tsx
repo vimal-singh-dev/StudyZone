@@ -1,11 +1,33 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type Konva from "konva";
 import { AppShell } from "@/components/app-shell";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useFloorEditorStore, type ElementType, type FloorElement } from "@/store/floor-editor-store";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Grid, Save, Upload, Trash2, Plus, Copy, Maximize2, Minimize2 } from "lucide-react";
+import {
+  Undo2,
+  Redo2,
+  ZoomIn,
+  ZoomOut,
+  Grid,
+  Save,
+  Upload,
+  Trash2,
+  Plus,
+  Copy,
+  Maximize2,
+  Minimize2,
+  RotateCw,
+  AlignLeft,
+  AlignCenterHorizontal,
+  AlignRight,
+  AlignStartVertical,
+  AlignCenterVertical,
+  AlignEndVertical,
+  Download,
+} from "lucide-react";
 
 const FloorPlanEditorCanvas = dynamic(() => import("@/components/floor-plan-editor-canvas"), {
   ssr: false,
@@ -42,19 +64,58 @@ const PRESET_ELEMENTS: { type: ElementType; label: string; w: number; h: number;
 
 export default function FloorEditorPage() {
   const store = useFloorEditorStore();
+  const stageRef = useRef<Konva.Stage | null>(null);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [roomId, setRoomId] = useState<string>("");
   const [floorPlanId, setFloorPlanId] = useState<string | null>(null);
   const [version, setVersion] = useState<number>(0);
+  const [canvasW, setCanvasW] = useState<number>(1000);
+  const [canvasH, setCanvasH] = useState<number>(620);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
   const [bulkPrefix, setBulkPrefix] = useState("A");
   const [bulkRows, setBulkRows] = useState(3);
   const [bulkCols, setBulkCols] = useState(5);
+  const [renumberPrefix, setRenumberPrefix] = useState("S");
 
   const selectedEl = store.selectedIds.length === 1
     ? store.elements.find((e) => e.id === store.selectedIds[0]) || null
     : null;
+
+  // Keyboard shortcuts for editor (Delete, Ctrl+D, Ctrl+Z, Ctrl+Y, Arrow nudge)
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        store.removeSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        store.duplicateSelected();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        store.selectAll();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        store.undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        store.redo();
+      } else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? store.gridSize : 4;
+        if (e.key === "ArrowUp") store.nudgeSelected(0, -step);
+        if (e.key === "ArrowDown") store.nudgeSelected(0, step);
+        if (e.key === "ArrowLeft") store.nudgeSelected(-step, 0);
+        if (e.key === "ArrowRight") store.nudgeSelected(step, 0);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.gridSize]);
 
   useEffect(() => {
     async function loadWorkspace() {
@@ -130,6 +191,15 @@ export default function FloorEditorPage() {
     });
   }
 
+  function exportPng() {
+    if (!stageRef.current) return;
+    const url = stageRef.current.toDataURL({ pixelRatio: 2 });
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `studyzone-floor-plan.png`;
+    a.click();
+  }
+
   async function handleSaveDraft() {
     if (!roomId) return;
     try {
@@ -168,9 +238,10 @@ export default function FloorEditorPage() {
 
   return (
     <AppShell title="Floor Plan Editor">
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-surface border border-border rounded-md p-3">
-          <div className="flex items-center gap-2">
+      <div className="space-y-3">
+        {/* Primary Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-surface border border-border rounded-md p-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
@@ -189,81 +260,109 @@ export default function FloorEditorPage() {
             >
               <Plus className="w-3.5 h-3.5" /> New Room
             </button>
+            <select
+              value={`${canvasW}x${canvasH}`}
+              onChange={(e) => {
+                const [w, h] = e.target.value.split("x").map(Number);
+                setCanvasW(w);
+                setCanvasH(h);
+              }}
+              className="h-8 px-2 rounded-sm border border-border bg-surface text-xs font-mono"
+              title="Canvas Dimensions"
+            >
+              <option value="1000x620">1000×620</option>
+              <option value="1400x860">1400×860</option>
+              <option value="1800x1100">1800×1100</option>
+            </select>
+            <select
+              value={store.gridSize}
+              onChange={(e) => store.setGridSize(Number(e.target.value))}
+              className="h-8 px-2 rounded-sm border border-border bg-surface text-xs font-mono"
+              title="Grid Size"
+            >
+              <option value={10}>Grid 10px</option>
+              <option value={20}>Grid 20px</option>
+              <option value={40}>Grid 40px</option>
+            </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button onClick={store.undo} title="Undo" className="h-8 w-8 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
+          <div className="flex flex-wrap items-center gap-1">
+            <button onClick={store.undo} title="Undo (Ctrl+Z)" className="h-8 w-8 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
               <Undo2 className="w-3.5 h-3.5" />
             </button>
-            <button onClick={store.redo} title="Redo" className="h-8 w-8 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
+            <button onClick={store.redo} title="Redo (Ctrl+Y)" className="h-8 w-8 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
               <Redo2 className="w-3.5 h-3.5" />
             </button>
             <button onClick={() => store.setZoom(store.zoom - 0.15)} title="Zoom Out" className="h-8 w-8 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
-            <span className="text-xs font-mono px-1.5">{Math.round(store.zoom * 100)}%</span>
+            <span className="text-xs font-mono px-1">{Math.round(store.zoom * 100)}%</span>
             <button onClick={() => store.setZoom(store.zoom + 0.15)} title="Zoom In" className="h-8 w-8 rounded-sm border border-border flex items-center justify-center hover:bg-subtle">
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
             <button
-              onClick={() => store.resizeSelected(8, 8)}
-              disabled={store.selectedIds.length === 0}
-              title="Increase Element Size"
-              className="h-8 px-2 rounded-sm border border-border text-xs disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle"
-            >
-              <Maximize2 className="w-3.5 h-3.5" /> +Size
-            </button>
-            <button
-              onClick={() => store.resizeSelected(-8, -8)}
-              disabled={store.selectedIds.length === 0}
-              title="Decrease Element Size"
-              className="h-8 px-2 rounded-sm border border-border text-xs disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle"
-            >
-              <Minimize2 className="w-3.5 h-3.5" /> -Size
-            </button>
-            <button
-              onClick={store.duplicateSelected}
-              disabled={store.selectedIds.length === 0}
-              title="Duplicate Selected"
-              className="h-8 w-8 rounded-sm border border-border flex items-center justify-center disabled:opacity-40 hover:bg-subtle"
-            >
-              <Copy className="w-3.5 h-3.5" />
-            </button>
-            <button
               onClick={store.toggleSnap}
-              className={`h-8 px-2.5 rounded-sm border text-xs inline-flex items-center gap-1 ${
+              className={`h-8 px-2 rounded-sm border text-xs inline-flex items-center gap-1 ${
                 store.snapToGrid ? "border-accent text-accent bg-subtle" : "border-border"
               }`}
             >
               <Grid className="w-3.5 h-3.5" /> Snap
             </button>
-            <button
-              onClick={store.removeSelected}
-              disabled={store.selectedIds.length === 0}
-              className="h-8 px-2.5 rounded-sm border border-border text-xs text-error disabled:opacity-40 inline-flex items-center gap-1"
-            >
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+            <button onClick={exportPng} title="Export PNG" className="h-8 px-2 rounded-sm border border-border text-xs inline-flex items-center gap-1 hover:bg-subtle">
+              <Download className="w-3.5 h-3.5" /> PNG
             </button>
             <button
               onClick={() => setViewMode(viewMode === "canvas" ? "list" : "canvas")}
               className="h-8 px-2.5 rounded-sm border border-border text-xs hover:bg-subtle"
             >
-              {viewMode === "canvas" ? "List View" : "Canvas View"}
+              {viewMode === "canvas" ? "List" : "Canvas"}
             </button>
             <button
               onClick={handleSaveDraft}
               disabled={!roomId}
-              className="h-8 px-3 rounded-sm border border-border text-xs font-medium hover:bg-subtle inline-flex items-center gap-1.5"
+              className="h-8 px-2.5 rounded-sm border border-border text-xs font-medium hover:bg-subtle inline-flex items-center gap-1"
             >
               <Save className="w-3.5 h-3.5" /> Save
             </button>
             <button
               onClick={handlePublish}
               disabled={!roomId}
-              className="h-8 px-3 rounded-sm bg-accent text-white text-xs font-medium hover:bg-accent-hover inline-flex items-center gap-1.5"
+              className="h-8 px-3 rounded-sm bg-accent text-white text-xs font-medium hover:bg-accent-hover inline-flex items-center gap-1"
             >
               <Upload className="w-3.5 h-3.5" /> Publish
             </button>
+          </div>
+        </div>
+
+        {/* Selection & Alignment Sub-toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-surface border border-border rounded-md px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[11px] text-muted mr-1">Selected ({store.selectedIds.length}):</span>
+            <button onClick={() => store.resizeSelected(8, 8)} disabled={store.selectedIds.length === 0} className="h-7 px-2 rounded-sm border border-border disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle">
+              <Maximize2 className="w-3 h-3" /> +Size
+            </button>
+            <button onClick={() => store.resizeSelected(-8, -8)} disabled={store.selectedIds.length === 0} className="h-7 px-2 rounded-sm border border-border disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle">
+              <Minimize2 className="w-3 h-3" /> -Size
+            </button>
+            <button onClick={() => store.rotateSelected(90)} disabled={store.selectedIds.length === 0} className="h-7 px-2 rounded-sm border border-border disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle">
+              <RotateCw className="w-3 h-3" /> 90°
+            </button>
+            <button onClick={store.duplicateSelected} disabled={store.selectedIds.length === 0} className="h-7 px-2 rounded-sm border border-border disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle">
+              <Copy className="w-3 h-3" /> Duplicate
+            </button>
+            <button onClick={store.removeSelected} disabled={store.selectedIds.length === 0} className="h-7 px-2 rounded-sm border border-border text-error disabled:opacity-40 inline-flex items-center gap-1 hover:bg-red-500/10">
+              <Trash2 className="w-3 h-3" /> Delete
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span className="text-[11px] text-muted mr-1">Align (2+):</span>
+            <button onClick={() => store.alignSelected("left")} disabled={store.selectedIds.length < 2} title="Align Left" className="h-7 w-7 rounded-sm border border-border disabled:opacity-40 flex items-center justify-center hover:bg-subtle"><AlignLeft className="w-3.5 h-3.5" /></button>
+            <button onClick={() => store.alignSelected("center")} disabled={store.selectedIds.length < 2} title="Align Center" className="h-7 w-7 rounded-sm border border-border disabled:opacity-40 flex items-center justify-center hover:bg-subtle"><AlignCenterHorizontal className="w-3.5 h-3.5" /></button>
+            <button onClick={() => store.alignSelected("right")} disabled={store.selectedIds.length < 2} title="Align Right" className="h-7 w-7 rounded-sm border border-border disabled:opacity-40 flex items-center justify-center hover:bg-subtle"><AlignRight className="w-3.5 h-3.5" /></button>
+            <button onClick={() => store.alignSelected("top")} disabled={store.selectedIds.length < 2} title="Align Top" className="h-7 w-7 rounded-sm border border-border disabled:opacity-40 flex items-center justify-center hover:bg-subtle"><AlignStartVertical className="w-3.5 h-3.5" /></button>
+            <button onClick={() => store.alignSelected("middle")} disabled={store.selectedIds.length < 2} title="Align Middle" className="h-7 w-7 rounded-sm border border-border disabled:opacity-40 flex items-center justify-center hover:bg-subtle"><AlignCenterVertical className="w-3.5 h-3.5" /></button>
+            <button onClick={() => store.alignSelected("bottom")} disabled={store.selectedIds.length < 2} title="Align Bottom" className="h-7 w-7 rounded-sm border border-border disabled:opacity-40 flex items-center justify-center hover:bg-subtle"><AlignEndVertical className="w-3.5 h-3.5" /></button>
           </div>
         </div>
 
@@ -277,7 +376,7 @@ export default function FloorEditorPage() {
           <div className="bg-surface border border-border rounded-md p-3 space-y-4">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Elements (18 Types)</h2>
-              <div className="grid grid-cols-2 gap-1.5 text-xs max-h-64 overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 gap-1.5 text-xs max-h-56 overflow-y-auto pr-1">
                 {PRESET_ELEMENTS.map((p) => (
                   <button
                     key={p.type}
@@ -341,6 +440,44 @@ export default function FloorEditorPage() {
                     />
                   </div>
                 </div>
+                <div className="flex items-center gap-4 pt-1 text-xs">
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={selectedEl.hasPower ?? true}
+                      onChange={(e) => store.updateElement(selectedEl.id, { hasPower: e.target.checked })}
+                    />
+                    Power
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={selectedEl.hasAc ?? false}
+                      onChange={(e) => store.updateElement(selectedEl.id, { hasAc: e.target.checked })}
+                    />
+                    AC
+                  </label>
+                </div>
+              </div>
+            )}
+
+            {store.selectedIds.length > 1 && (
+              <div className="border-t border-border pt-3 space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Auto-Number Selected</h2>
+                <div className="flex gap-1.5">
+                  <input
+                    value={renumberPrefix}
+                    onChange={(e) => setRenumberPrefix(e.target.value)}
+                    className="w-20 h-7 px-2 border border-border rounded-sm text-xs bg-surface"
+                    placeholder="Prefix"
+                  />
+                  <button
+                    onClick={() => store.autoNumberSelected(renumberPrefix || "S", 1)}
+                    className="flex-1 h-7 rounded-sm border border-border text-xs hover:bg-subtle"
+                  >
+                    Renumber {store.selectedIds.length}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -362,7 +499,13 @@ export default function FloorEditorPage() {
 
           <div className="lg:col-span-3">
             {viewMode === "canvas" ? (
-              <FloorPlanEditorCanvas width={1000} height={620} />
+              <FloorPlanEditorCanvas
+                width={canvasW}
+                height={canvasH}
+                onStageReady={(s) => {
+                  stageRef.current = s;
+                }}
+              />
             ) : (
               <div className="bg-surface border border-border rounded-md overflow-hidden">
                 <table className="w-full text-xs">

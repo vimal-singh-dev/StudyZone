@@ -20,6 +20,8 @@ export type ElementType =
   | "AISLE"
   | "EXIT";
 
+export type AlignMode = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
 export interface FloorElement {
   id: string;
   type: ElementType;
@@ -46,11 +48,17 @@ interface EditorState {
   addElement: (el: FloorElement) => void;
   updateElement: (id: string, patch: Partial<FloorElement>) => void;
   resizeSelected: (dw: number, dh: number) => void;
+  rotateSelected: (deltaDeg: number) => void;
+  nudgeSelected: (dx: number, dy: number) => void;
+  alignSelected: (mode: AlignMode) => void;
+  autoNumberSelected: (prefix: string, startNum: number) => void;
   duplicateSelected: () => void;
   removeSelected: () => void;
   selectElement: (id: string, multi?: boolean) => void;
+  selectAll: () => void;
   clearSelection: () => void;
   bulkGenerateSeats: (prefix: string, rows: number, cols: number, startX: number, startY: number) => void;
+  setGridSize: (size: number) => void;
   setZoom: (z: number) => void;
   toggleSnap: () => void;
   undo: () => void;
@@ -99,6 +107,65 @@ export const useFloorEditorStore = create<EditorState>((set, get) => ({
       ),
     })),
 
+  rotateSelected: (deltaDeg) =>
+    set((s) => ({
+      history: [...s.history.slice(-30), s.elements],
+      future: [],
+      elements: s.elements.map((e) =>
+        s.selectedIds.includes(e.id) ? { ...e, rotation: (e.rotation + deltaDeg) % 360 } : e
+      ),
+    })),
+
+  nudgeSelected: (dx, dy) =>
+    set((s) => {
+      if (s.selectedIds.length === 0) return s;
+      return {
+        history: [...s.history.slice(-30), s.elements],
+        future: [],
+        elements: s.elements.map((e) =>
+          s.selectedIds.includes(e.id)
+            ? { ...e, x: Math.max(0, e.x + dx), y: Math.max(0, e.y + dy) }
+            : e
+        ),
+      };
+    }),
+
+  alignSelected: (mode) =>
+    set((s) => {
+      const sel = s.elements.filter((e) => s.selectedIds.includes(e.id));
+      if (sel.length < 2) return s;
+      const minX = Math.min(...sel.map((e) => e.x));
+      const maxX = Math.max(...sel.map((e) => e.x + e.width));
+      const minY = Math.min(...sel.map((e) => e.y));
+      const maxY = Math.max(...sel.map((e) => e.y + e.height));
+      const centerX = (minX + maxX) / 2;
+      const middleY = (minY + maxY) / 2;
+
+      return {
+        history: [...s.history.slice(-30), s.elements],
+        future: [],
+        elements: s.elements.map((e) => {
+          if (!s.selectedIds.includes(e.id)) return e;
+          return switchAlign(e, mode, minX, maxX, minY, maxY, centerX, middleY);
+        }),
+      };
+    }),
+
+  autoNumberSelected: (prefix, startNum) =>
+    set((s) => {
+      if (s.selectedIds.length === 0) return s;
+      let n = startNum;
+      return {
+        history: [...s.history.slice(-30), s.elements],
+        future: [],
+        elements: s.elements.map((e) =>
+          s.selectedIds.includes(e.id)
+            ? { ...e, label: `${prefix}-${String(n++).padStart(2, "0")}` }
+            : e
+        ),
+      };
+    }),
+
   duplicateSelected: () =>
     set((s) => {
       const copies = s.elements
@@ -136,6 +203,7 @@ export const useFloorEditorStore = create<EditorState>((set, get) => ({
         : [id],
     })),
 
+  selectAll: () => set((s) => ({ selectedIds: s.elements.map((e) => e.id) })),
   clearSelection: () => set({ selectedIds: [] }),
 
   bulkGenerateSeats: (prefix, rows, cols, startX, startY) => {
@@ -167,6 +235,7 @@ export const useFloorEditorStore = create<EditorState>((set, get) => ({
     });
   },
 
+  setGridSize: (gridSize) => set({ gridSize: Math.max(10, Math.min(80, gridSize)) }),
   setZoom: (zoom) => set({ zoom: Math.max(0.4, Math.min(2.5, zoom)) }),
   toggleSnap: () => set((s) => ({ snapToGrid: !s.snapToGrid })),
 
@@ -192,3 +261,29 @@ export const useFloorEditorStore = create<EditorState>((set, get) => ({
       };
     }),
 }));
+
+function switchAlign(
+  e: FloorElement,
+  mode: AlignMode,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+  centerX: number,
+  middleY: number
+): FloorElement {
+  switch (mode) {
+    case "left":
+      return { ...e, x: minX };
+    case "center":
+      return { ...e, x: Math.round(centerX - e.width / 2) };
+    case "right":
+      return { ...e, x: maxX - e.width };
+    case "top":
+      return { ...e, y: minY };
+    case "middle":
+      return { ...e, y: Math.round(middleY - e.height / 2) };
+    case "bottom":
+      return { ...e, y: maxY - e.height };
+  }
+}

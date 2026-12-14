@@ -8,6 +8,7 @@ import { useFloorEditorStore } from "@/store/floor-editor-store";
 interface CanvasProps {
   width: number;
   height: number;
+  onStageReady?: (stage: Konva.Stage | null) => void;
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -31,11 +32,16 @@ const TYPE_COLORS: Record<string, string> = {
   EXIT: "#B91C1C",
 };
 
-export default function FloorPlanEditorCanvas({ width, height }: CanvasProps) {
+export default function FloorPlanEditorCanvas({ width, height, onStageReady }: CanvasProps) {
   const { elements, selectedIds, gridSize, snapToGrid, zoom, selectElement, updateElement, clearSelection } =
     useFloorEditorStore();
+  const stageRef = useRef<Konva.Stage | null>(null);
   const trRef = useRef<Konva.Transformer | null>(null);
   const layerRef = useRef<Konva.Layer | null>(null);
+
+  useEffect(() => {
+    onStageReady?.(stageRef.current);
+  }, [onStageReady]);
 
   useEffect(() => {
     const tr = trRef.current;
@@ -59,6 +65,7 @@ export default function FloorPlanEditorCanvas({ width, height }: CanvasProps) {
   return (
     <div className="border border-border rounded-md bg-surface overflow-auto">
       <Stage
+        ref={stageRef}
         width={width * zoom}
         height={height * zoom}
         scaleX={zoom}
