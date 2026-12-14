@@ -1,0 +1,18 @@
+# Local fallback profile when Docker / PostgreSQL is unavailable
+spring:
+  datasource:
+    url: jdbc:h2:file:./.local-data/studyzone;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+  flyway:
+    enabled: false
+
+studyzone:
+  security:
+    cookie-secure: false
+  notifications:
+    provider: MOCK

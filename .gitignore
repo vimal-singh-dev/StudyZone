@@ -1,5 +1,6 @@
 # Java / Maven
 backend/target/
+backend/.local-data/
 backend/.mvn/wrapper/maven-wrapper.jar
 *.log
 *.class
