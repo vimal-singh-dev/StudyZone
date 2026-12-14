@@ -56,6 +56,57 @@ public class MembershipService {
     }
 
     @Transactional
+    public MembershipPlan updatePlan(UUID planId, UpdatePlanRequest req) {
+        MembershipPlan p = planRepository.findByIdAndTenantId(planId, TenantContext.tenantId())
+                .orElseThrow(() -> new ResourceNotFoundException("Membership plan not found"));
+        if (req.name() != null && !req.name().isBlank()) p.setName(req.name().trim());
+        if (req.durationUnit() != null) p.setDurationUnit(req.durationUnit());
+        if (req.durationValue() != null) p.setDurationValue(req.durationValue());
+        if (req.seatMode() != null) p.setSeatMode(req.seatMode());
+        if (req.seatTier() != null) p.setSeatTier(req.seatTier());
+        if (req.price() != null) p.setPrice(req.price());
+        if (req.joiningFee() != null) p.setJoiningFee(req.joiningFee());
+        if (req.securityDeposit() != null) p.setSecurityDeposit(req.securityDeposit());
+        if (req.graceDays() != null) p.setGraceDays(req.graceDays());
+        if (req.active() != null) p.setActive(req.active());
+        return planRepository.save(p);
+    }
+
+    @Transactional
+    public Membership changeMemberPlan(ChangePlanRequest req) {
+        UUID tenantId = TenantContext.tenantId();
+        var member = memberRepository.findByIdAndTenantId(req.memberId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found"));
+        MembershipPlan newPlan = planRepository.findByIdAndTenantId(req.planId(), tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Membership plan not found"));
+
+        var existingOpt = membershipRepository.findFirstByTenantIdAndMemberIdAndStatusOrderByEndDateDesc(
+                tenantId, member.getId(), "ACTIVE");
+        if (existingOpt.isPresent()) {
+            Membership existing = existingOpt.get();
+            existing.setStatus("UPGRADED");
+            membershipRepository.save(existing);
+        }
+
+        LocalDate start = LocalDate.now();
+        LocalDate end = computeEndDate(start, newPlan.getDurationUnit(), newPlan.getDurationValue());
+        Membership next = new Membership();
+        next.setTenantId(tenantId);
+        next.setBranchId(member.getBranchId());
+        next.setMemberId(member.getId());
+        next.setPlanId(newPlan.getId());
+        next.setShiftId(req.shiftId());
+        next.setAgreedPrice(newPlan.getPrice());
+        next.setDiscountAmount(BigDecimal.ZERO);
+        next.setDepositAmount(newPlan.getSecurityDeposit());
+        next.setStartDate(start);
+        next.setEndDate(end);
+        next.setGraceUntil(end.plusDays(newPlan.getGraceDays()));
+        next.setStatus("ACTIVE");
+        return membershipRepository.save(next);
+    }
+
+    @Transactional
     public Membership subscribe(SubscribeRequest req) {
         UUID tenantId = TenantContext.tenantId();
         var member = memberRepository.findByIdAndTenantId(req.memberId(), tenantId)
@@ -131,6 +182,21 @@ public class MembershipService {
             Integer graceDays
     ) {}
 
+    public record UpdatePlanRequest(
+            String name,
+            String durationUnit,
+            Integer durationValue,
+            String seatMode,
+            String seatTier,
+            @DecimalMin("0.00") BigDecimal price,
+            BigDecimal joiningFee,
+            BigDecimal securityDeposit,
+            Integer graceDays,
+            Boolean active
+    ) {}
+
+    public record ChangePlanRequest(@NotNull UUID memberId, @NotNull UUID planId, UUID shiftId) {}
+
     public record SubscribeRequest(
             @NotNull UUID memberId,
             @NotNull UUID planId,
@@ -158,6 +224,18 @@ class MembershipController {
     @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
     public MembershipPlan createPlan(@Valid @RequestBody MembershipService.CreatePlanRequest req) {
         return membershipService.createPlan(req);
+    }
+
+    @PutMapping("/membership-plans/{id}")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
+    public MembershipPlan updatePlan(@PathVariable UUID id, @Valid @RequestBody MembershipService.UpdatePlanRequest req) {
+        return membershipService.updatePlan(id, req);
+    }
+
+    @PostMapping("/memberships/change-plan")
+    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER','RECEPTIONIST')")
+    public Membership changePlan(@Valid @RequestBody MembershipService.ChangePlanRequest req) {
+        return membershipService.changeMemberPlan(req);
     }
 
     @GetMapping("/memberships")

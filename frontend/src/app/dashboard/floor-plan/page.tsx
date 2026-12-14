@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { apiFetch, ApiError } from "@/lib/api";
-import { User, Wrench, CheckCircle2, ArrowRightLeft, X } from "lucide-react";
+import { User, Wrench, CheckCircle2, ArrowRightLeft, X, UserPlus, RefreshCw } from "lucide-react";
 
 interface LiveAllocation {
   allocationId: string;
@@ -11,6 +11,8 @@ interface LiveAllocation {
   memberName: string;
   memberCode: string;
   shiftId: string | null;
+  planId: string | null;
+  planName: string | null;
   startAt: string;
   endAt: string;
 }
@@ -40,16 +42,32 @@ interface ShiftOption {
   endTime: string;
 }
 
+interface PlanOption {
+  id: string;
+  name: string;
+  price: number;
+  durationUnit: string;
+}
+
 export default function LiveFloorPlanPage() {
   const [branchId, setBranchId] = useState<string>("");
   const [seats, setSeats] = useState<LiveSeat[]>([]);
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [shifts, setShifts] = useState<ShiftOption[]>([]);
+  const [plans, setPlans] = useState<PlanOption[]>([]);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [selected, setSelected] = useState<LiveSeat | null>(null);
+
+  // Assign / Register-and-Assign state
+  const [assignMode, setAssignMode] = useState<"existing" | "register">("existing");
   const [assignMemberId, setAssignMemberId] = useState<string>("");
   const [assignShiftId, setAssignShiftId] = useState<string>("");
+  const [assignPlanId, setAssignPlanId] = useState<string>("");
+  const [regForm, setRegForm] = useState({ fullName: "", mobile: "", email: "", examCategory: "" });
+
+  // Transfer & Change Plan state
   const [transferSeatId, setTransferSeatId] = useState<string>("");
+  const [changePlanId, setChangePlanId] = useState<string>("");
   const [msg, setMsg] = useState<string | null>(null);
 
   async function loadAll(bId?: string) {
@@ -57,14 +75,16 @@ export default function LiveFloorPlanPage() {
     const activeBranch = bId || branchId || branches[0]?.id;
     if (!activeBranch) return;
     setBranchId(activeBranch);
-    const [live, mems, sh] = await Promise.all([
+    const [live, mems, sh, pl] = await Promise.all([
       apiFetch<LiveSeat[]>(`/live-floor?branchId=${activeBranch}`),
       apiFetch<MemberOption[]>(`/members?branchId=${activeBranch}`),
       apiFetch<ShiftOption[]>(`/shifts?branchId=${activeBranch}`),
+      apiFetch<PlanOption[]>(`/membership-plans?branchId=${activeBranch}`),
     ]);
     setSeats(live);
     setMembers(mems);
     setShifts(sh);
+    setPlans(pl);
     if (selected) {
       setSelected(live.find((s) => s.seatId === selected.seatId) || null);
     }
@@ -75,10 +95,22 @@ export default function LiveFloorPlanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleAssign() {
+  async function handleAssignExisting() {
     if (!selected || !assignMemberId) return;
     setMsg(null);
     try {
+      let membershipId: string | null = null;
+      if (assignPlanId) {
+        const ms = await apiFetch<{ id: string }>("/memberships", {
+          method: "POST",
+          body: JSON.stringify({
+            memberId: assignMemberId,
+            planId: assignPlanId,
+            shiftId: assignShiftId || null,
+          }),
+        });
+        membershipId = ms.id;
+      }
       const now = new Date();
       const end = new Date(now.getTime() + 30 * 86400 * 1000);
       await apiFetch("/allocations", {
@@ -86,6 +118,7 @@ export default function LiveFloorPlanPage() {
         body: JSON.stringify({
           seatId: selected.seatId,
           memberId: assignMemberId,
+          membershipId,
           shiftId: assignShiftId || null,
           startAt: now.toISOString(),
           endAt: end.toISOString(),
@@ -95,6 +128,48 @@ export default function LiveFloorPlanPage() {
       await loadAll(branchId);
     } catch (err) {
       setMsg(err instanceof ApiError ? err.detail : "Assignment failed");
+    }
+  }
+
+  async function handleRegisterAndAssign(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    setMsg(null);
+    try {
+      const newMember = await apiFetch<MemberOption>("/members", {
+        method: "POST",
+        body: JSON.stringify({ branchId, ...regForm }),
+      });
+      let membershipId: string | null = null;
+      if (assignPlanId) {
+        const ms = await apiFetch<{ id: string }>("/memberships", {
+          method: "POST",
+          body: JSON.stringify({
+            memberId: newMember.id,
+            planId: assignPlanId,
+            shiftId: assignShiftId || null,
+          }),
+        });
+        membershipId = ms.id;
+      }
+      const now = new Date();
+      const end = new Date(now.getTime() + 30 * 86400 * 1000);
+      await apiFetch("/allocations", {
+        method: "POST",
+        body: JSON.stringify({
+          seatId: selected.seatId,
+          memberId: newMember.id,
+          membershipId,
+          shiftId: assignShiftId || null,
+          startAt: now.toISOString(),
+          endAt: end.toISOString(),
+        }),
+      });
+      setRegForm({ fullName: "", mobile: "", email: "", examCategory: "" });
+      setMsg(`Registered ${newMember.fullName} and assigned to ${selected.seatCode}.`);
+      await loadAll(branchId);
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.detail : "Register & assign failed");
     }
   }
 
@@ -118,6 +193,22 @@ export default function LiveFloorPlanPage() {
       await loadAll(branchId);
     } catch (err) {
       setMsg(err instanceof ApiError ? err.detail : "Transfer failed");
+    }
+  }
+
+  async function handleChangePlan(memberId: string, shiftId: string | null) {
+    if (!changePlanId) return;
+    setMsg(null);
+    try {
+      await apiFetch("/memberships/change-plan", {
+        method: "POST",
+        body: JSON.stringify({ memberId, planId: changePlanId, shiftId }),
+      });
+      setMsg("Membership plan updated.");
+      setChangePlanId("");
+      await loadAll(branchId);
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.detail : "Plan change failed");
     }
   }
 
@@ -179,9 +270,9 @@ export default function LiveFloorPlanPage() {
                         selected?.seatId === seat.seatId ? "ring-2 ring-accent" : ""
                       } ${
                         isMaint
-                          ? "bg-red-50/70 border-red-300 text-error"
+                          ? "bg-red-500/10 border-red-400/50 text-error"
                           : isAssigned
-                          ? "bg-subtle border-accent/40 text-ink"
+                          ? "bg-subtle border-accent/50 text-ink"
                           : "bg-surface border-border hover:bg-subtle/60"
                       }`}
                     >
@@ -212,7 +303,7 @@ export default function LiveFloorPlanPage() {
           <div className="bg-surface border border-border rounded-md p-4">
             {!selected ? (
               <div className="py-12 text-center text-xs text-muted">
-                Select a seat to view details, assign a member, transfer, or mark maintenance.
+                Select a seat to register & assign a member, transfer seats, change plan, or mark maintenance.
               </div>
             ) : (
               <div className="space-y-4">
@@ -229,7 +320,7 @@ export default function LiveFloorPlanPage() {
                 </div>
 
                 {selected.allocations.length > 0 && (
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     <h3 className="text-xs font-semibold text-muted uppercase">Active Allocations</h3>
                     {selected.allocations.map((a) => (
                       <div key={a.allocationId} className="p-2.5 rounded-sm border border-border bg-canvas space-y-2">
@@ -237,13 +328,18 @@ export default function LiveFloorPlanPage() {
                           <span className="font-medium">{a.memberName}</span>
                           <span className="font-mono text-muted">{a.memberCode}</span>
                         </div>
+                        <div className="text-[11px] text-muted">
+                          Current Plan: <span className="font-medium text-ink">{a.planName || "None"}</span>
+                        </div>
+
+                        {/* Transfer Seat */}
                         <div className="flex items-center gap-1.5">
                           <select
                             value={transferSeatId}
                             onChange={(e) => setTransferSeatId(e.target.value)}
                             className="flex-1 h-7 px-2 border border-border rounded-sm bg-surface text-xs"
                           >
-                            <option value="">Transfer to...</option>
+                            <option value="">Transfer to seat...</option>
                             {seats
                               .filter((s) => s.seatId !== selected.seatId && s.status === "AVAILABLE")
                               .map((s) => (
@@ -259,52 +355,166 @@ export default function LiveFloorPlanPage() {
                           >
                             <ArrowRightLeft className="w-3 h-3" /> Move
                           </button>
-                          <button
-                            onClick={() => handleRelease(a.allocationId)}
-                            className="h-7 px-2 rounded-sm border border-border text-xs text-error hover:bg-red-50"
+                        </div>
+
+                        {/* Change Membership Plan */}
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={changePlanId}
+                            onChange={(e) => setChangePlanId(e.target.value)}
+                            className="flex-1 h-7 px-2 border border-border rounded-sm bg-surface text-xs"
                           >
-                            Release
+                            <option value="">Change plan...</option>
+                            {plans.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} (₹{p.price})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            onClick={() => handleChangePlan(a.memberId, a.shiftId)}
+                            disabled={!changePlanId}
+                            className="h-7 px-2 rounded-sm border border-border text-xs hover:bg-subtle disabled:opacity-40 inline-flex items-center gap-1"
+                          >
+                            <RefreshCw className="w-3 h-3" /> Plan
                           </button>
                         </div>
+
+                        <button
+                          onClick={() => handleRelease(a.allocationId)}
+                          className="w-full h-7 rounded-sm border border-border text-xs text-error hover:bg-red-500/10"
+                        >
+                          Release Seat
+                        </button>
                       </div>
                     ))}
                   </div>
                 )}
 
                 {selected.physicalStatus === "AVAILABLE" && (
-                  <div className="space-y-2.5 border-t border-border pt-3">
-                    <h3 className="text-xs font-semibold text-muted uppercase">Assign Member</h3>
-                    <select
-                      value={assignMemberId}
-                      onChange={(e) => setAssignMemberId(e.target.value)}
-                      className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
-                    >
-                      <option value="">Select member...</option>
-                      {members.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.fullName} ({m.memberCode})
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={assignShiftId}
-                      onChange={(e) => setAssignShiftId(e.target.value)}
-                      className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
-                    >
-                      <option value="">Full Day (No specific shift)</option>
-                      {shifts.map((sh) => (
-                        <option key={sh.id} value={sh.id}>
-                          {sh.name} ({sh.startTime.slice(0, 5)}–{sh.endTime.slice(0, 5)})
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={handleAssign}
-                      disabled={!assignMemberId}
-                      className="w-full h-8 rounded-sm bg-accent text-white text-xs font-medium hover:bg-accent-hover disabled:opacity-40"
-                    >
-                      Assign Seat
-                    </button>
+                  <div className="space-y-3 border-t border-border pt-3">
+                    <div className="flex rounded-sm border border-border overflow-hidden text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setAssignMode("existing")}
+                        className={`flex-1 py-1.5 font-medium ${
+                          assignMode === "existing" ? "bg-accent text-white" : "bg-surface text-muted hover:text-ink"
+                        }`}
+                      >
+                        Assign Existing
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAssignMode("register")}
+                        className={`flex-1 py-1.5 font-medium inline-flex items-center justify-center gap-1 ${
+                          assignMode === "register" ? "bg-accent text-white" : "bg-surface text-muted hover:text-ink"
+                        }`}
+                      >
+                        <UserPlus className="w-3 h-3" /> Register & Assign
+                      </button>
+                    </div>
+
+                    {assignMode === "existing" ? (
+                      <div className="space-y-2">
+                        <select
+                          value={assignMemberId}
+                          onChange={(e) => setAssignMemberId(e.target.value)}
+                          className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                        >
+                          <option value="">Select member...</option>
+                          {members.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.fullName} ({m.memberCode})
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={assignPlanId}
+                          onChange={(e) => setAssignPlanId(e.target.value)}
+                          className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                        >
+                          <option value="">Membership Plan (Optional)</option>
+                          {plans.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} — ₹{p.price}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={assignShiftId}
+                          onChange={(e) => setAssignShiftId(e.target.value)}
+                          className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                        >
+                          <option value="">Full Day (No specific shift)</option>
+                          {shifts.map((sh) => (
+                            <option key={sh.id} value={sh.id}>
+                              {sh.name} ({sh.startTime.slice(0, 5)}–{sh.endTime.slice(0, 5)})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          onClick={handleAssignExisting}
+                          disabled={!assignMemberId}
+                          className="w-full h-8 rounded-sm bg-accent text-white text-xs font-medium hover:bg-accent-hover disabled:opacity-40"
+                        >
+                          Assign Seat
+                        </button>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleRegisterAndAssign} className="space-y-2">
+                        <input
+                          required
+                          placeholder="Full Name"
+                          value={regForm.fullName}
+                          onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
+                          className="w-full h-8 px-2.5 border border-border rounded-sm bg-surface text-xs"
+                        />
+                        <input
+                          required
+                          placeholder="Mobile Number"
+                          value={regForm.mobile}
+                          onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })}
+                          className="w-full h-8 px-2.5 border border-border rounded-sm bg-surface text-xs"
+                        />
+                        <input
+                          type="email"
+                          placeholder="Email (optional)"
+                          value={regForm.email}
+                          onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                          className="w-full h-8 px-2.5 border border-border rounded-sm bg-surface text-xs"
+                        />
+                        <select
+                          value={assignPlanId}
+                          onChange={(e) => setAssignPlanId(e.target.value)}
+                          className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                        >
+                          <option value="">Select Plan (Optional)</option>
+                          {plans.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} — ₹{p.price}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={assignShiftId}
+                          onChange={(e) => setAssignShiftId(e.target.value)}
+                          className="w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                        >
+                          <option value="">Full Day (No specific shift)</option>
+                          {shifts.map((sh) => (
+                            <option key={sh.id} value={sh.id}>
+                              {sh.name} ({sh.startTime.slice(0, 5)}–{sh.endTime.slice(0, 5)})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="submit"
+                          className="w-full h-8 rounded-sm bg-accent text-white text-xs font-medium hover:bg-accent-hover"
+                        >
+                          Register & Assign Seat
+                        </button>
+                      </form>
+                    )}
                   </div>
                 )}
 

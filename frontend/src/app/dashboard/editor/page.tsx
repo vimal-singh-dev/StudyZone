@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useFloorEditorStore, type ElementType, type FloorElement } from "@/store/floor-editor-store";
-import { Undo2, Redo2, ZoomIn, ZoomOut, Grid, Save, Upload, Trash2, Plus } from "lucide-react";
+import { Undo2, Redo2, ZoomIn, ZoomOut, Grid, Save, Upload, Trash2, Plus, Copy, Maximize2, Minimize2 } from "lucide-react";
 
 const FloorPlanEditorCanvas = dynamic(() => import("@/components/floor-plan-editor-canvas"), {
   ssr: false,
@@ -19,6 +19,27 @@ interface RoomOption {
   heightPx: number;
 }
 
+const PRESET_ELEMENTS: { type: ElementType; label: string; w: number; h: number; title: string }[] = [
+  { type: "DESK", label: "S", w: 56, h: 48, title: "Desk" },
+  { type: "CABIN", label: "C", w: 68, h: 56, title: "Private Cabin" },
+  { type: "GROUP_POD", label: "GP", w: 96, h: 72, title: "Group Pod" },
+  { type: "COMPUTER_LAB", label: "PC", w: 64, h: 52, title: "Computer Lab" },
+  { type: "SHARED_TABLE", label: "ST", w: 120, h: 56, title: "Shared Table" },
+  { type: "ACCESSIBLE_DESK", label: "AD", w: 64, h: 54, title: "Accessible Desk" },
+  { type: "CHAIR", label: "CH", w: 32, h: 32, title: "Chair" },
+  { type: "RECEPTION", label: "RECEPTION", w: 120, h: 48, title: "Reception Desk" },
+  { type: "LOCKER", label: "LOCKER", w: 80, h: 32, title: "Lockers" },
+  { type: "CHARGING_STATION", label: "POWER", w: 48, h: 32, title: "Charging Socket" },
+  { type: "WALL", label: "WALL", w: 160, h: 14, title: "Wall" },
+  { type: "PARTITION", label: "PART", w: 100, h: 12, title: "Partition" },
+  { type: "DOOR", label: "DOOR", w: 48, h: 16, title: "Door" },
+  { type: "WINDOW", label: "WIN", w: 80, h: 12, title: "Window" },
+  { type: "AC_UNIT", label: "AC", w: 60, h: 24, title: "AC Unit" },
+  { type: "FAN", label: "FAN", w: 36, h: 36, title: "Fan" },
+  { type: "AISLE", label: "AISLE", w: 140, h: 40, title: "Aisle" },
+  { type: "EXIT", label: "EXIT", w: 56, h: 28, title: "Emergency Exit" },
+];
+
 export default function FloorEditorPage() {
   const store = useFloorEditorStore();
   const [rooms, setRooms] = useState<RoomOption[]>([]);
@@ -30,6 +51,10 @@ export default function FloorEditorPage() {
   const [bulkPrefix, setBulkPrefix] = useState("A");
   const [bulkRows, setBulkRows] = useState(3);
   const [bulkCols, setBulkCols] = useState(5);
+
+  const selectedEl = store.selectedIds.length === 1
+    ? store.elements.find((e) => e.id === store.selectedIds[0]) || null
+    : null;
 
   useEffect(() => {
     async function loadWorkspace() {
@@ -45,7 +70,7 @@ export default function FloorEditorPage() {
           setRoomId(flatRooms[0].id);
         }
       } catch {
-        // ignore until workspace created
+        // ignore
       }
     }
     loadWorkspace();
@@ -88,15 +113,18 @@ export default function FloorEditorPage() {
     }
   }
 
-  function addPreset(type: ElementType, label: string, w = 56, h = 48) {
+  function addPreset(p: (typeof PRESET_ELEMENTS)[number]) {
+    const isSeat = ["DESK", "CABIN", "ACCESSIBLE_DESK", "GROUP_POD", "COMPUTER_LAB", "CHAIR"].includes(p.type);
+    const label = isSeat ? `${p.label}-${store.elements.length + 1}` : p.label;
     store.addElement({
       id: crypto.randomUUID(),
-      type,
+      type: p.type,
       label,
+      zone: "Silent Wing",
       x: 40,
       y: 40,
-      width: w,
-      height: h,
+      width: p.w,
+      height: p.h,
       rotation: 0,
       hasPower: true,
     });
@@ -122,9 +150,6 @@ export default function FloorEditorPage() {
   }
 
   async function handlePublish() {
-    if (!floorPlanId) {
-      await handleSaveDraft();
-    }
     try {
       const latest = await apiFetch<{ id: string }>("/floor-plans/draft", {
         method: "POST",
@@ -181,6 +206,30 @@ export default function FloorEditorPage() {
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
             <button
+              onClick={() => store.resizeSelected(8, 8)}
+              disabled={store.selectedIds.length === 0}
+              title="Increase Element Size"
+              className="h-8 px-2 rounded-sm border border-border text-xs disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle"
+            >
+              <Maximize2 className="w-3.5 h-3.5" /> +Size
+            </button>
+            <button
+              onClick={() => store.resizeSelected(-8, -8)}
+              disabled={store.selectedIds.length === 0}
+              title="Decrease Element Size"
+              className="h-8 px-2 rounded-sm border border-border text-xs disabled:opacity-40 inline-flex items-center gap-1 hover:bg-subtle"
+            >
+              <Minimize2 className="w-3.5 h-3.5" /> -Size
+            </button>
+            <button
+              onClick={store.duplicateSelected}
+              disabled={store.selectedIds.length === 0}
+              title="Duplicate Selected"
+              className="h-8 w-8 rounded-sm border border-border flex items-center justify-center disabled:opacity-40 hover:bg-subtle"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+            <button
               onClick={store.toggleSnap}
               className={`h-8 px-2.5 rounded-sm border text-xs inline-flex items-center gap-1 ${
                 store.snapToGrid ? "border-accent text-accent bg-subtle" : "border-border"
@@ -199,14 +248,14 @@ export default function FloorEditorPage() {
               onClick={() => setViewMode(viewMode === "canvas" ? "list" : "canvas")}
               className="h-8 px-2.5 rounded-sm border border-border text-xs hover:bg-subtle"
             >
-              {viewMode === "canvas" ? "Accessible List View" : "Canvas View"}
+              {viewMode === "canvas" ? "List View" : "Canvas View"}
             </button>
             <button
               onClick={handleSaveDraft}
               disabled={!roomId}
               className="h-8 px-3 rounded-sm border border-border text-xs font-medium hover:bg-subtle inline-flex items-center gap-1.5"
             >
-              <Save className="w-3.5 h-3.5" /> Save Draft
+              <Save className="w-3.5 h-3.5" /> Save
             </button>
             <button
               onClick={handlePublish}
@@ -227,25 +276,80 @@ export default function FloorEditorPage() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           <div className="bg-surface border border-border rounded-md p-3 space-y-4">
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Elements</h2>
-              <div className="grid grid-cols-2 gap-1.5 text-xs">
-                <button onClick={() => addPreset("DESK", `S-${store.elements.length + 1}`)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Desk</button>
-                <button onClick={() => addPreset("CABIN", `C-${store.elements.length + 1}`, 68, 56)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Cabin</button>
-                <button onClick={() => addPreset("ACCESSIBLE_DESK", `AD-${store.elements.length + 1}`, 64, 54)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Accessible</button>
-                <button onClick={() => addPreset("RECEPTION", "RECEPTION", 120, 48)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Reception</button>
-                <button onClick={() => addPreset("WALL", "WALL", 160, 14)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Wall</button>
-                <button onClick={() => addPreset("DOOR", "DOOR", 48, 16)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Door</button>
-                <button onClick={() => addPreset("AC_UNIT", "AC", 60, 24)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">AC Unit</button>
-                <button onClick={() => addPreset("EXIT", "EXIT", 56, 28)} className="p-2 border border-border rounded-sm hover:bg-subtle text-left">Exit</button>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Elements (18 Types)</h2>
+              <div className="grid grid-cols-2 gap-1.5 text-xs max-h-64 overflow-y-auto pr-1">
+                {PRESET_ELEMENTS.map((p) => (
+                  <button
+                    key={p.type}
+                    onClick={() => addPreset(p)}
+                    className="p-2 border border-border rounded-sm hover:bg-subtle text-left truncate"
+                  >
+                    {p.title}
+                  </button>
+                ))}
               </div>
             </div>
+
+            {selectedEl && (
+              <div className="border-t border-border pt-3 space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">Element Inspector</h2>
+                <div>
+                  <label className="text-[11px] text-muted block mb-0.5">Label / Seat Code</label>
+                  <input
+                    value={selectedEl.label}
+                    onChange={(e) => store.updateElement(selectedEl.id, { label: e.target.value })}
+                    className="w-full h-7 px-2 border border-border rounded-sm text-xs font-mono bg-surface"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] text-muted block mb-0.5">Zone</label>
+                  <input
+                    value={selectedEl.zone || ""}
+                    onChange={(e) => store.updateElement(selectedEl.id, { zone: e.target.value })}
+                    placeholder="e.g. Silent Wing"
+                    className="w-full h-7 px-2 border border-border rounded-sm text-xs bg-surface"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <div>
+                    <label className="text-[10px] text-muted block">Width</label>
+                    <input
+                      type="number"
+                      min={12}
+                      value={selectedEl.width}
+                      onChange={(e) => store.updateElement(selectedEl.id, { width: Math.max(12, Number(e.target.value)) })}
+                      className="w-full h-7 px-1.5 border border-border rounded-sm text-xs font-mono bg-surface"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-muted block">Height</label>
+                    <input
+                      type="number"
+                      min={12}
+                      value={selectedEl.height}
+                      onChange={(e) => store.updateElement(selectedEl.id, { height: Math.max(12, Number(e.target.value)) })}
+                      className="w-full h-7 px-1.5 border border-border rounded-sm text-xs font-mono bg-surface"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-muted block">Angle°</label>
+                    <input
+                      type="number"
+                      value={selectedEl.rotation}
+                      onChange={(e) => store.updateElement(selectedEl.id, { rotation: Number(e.target.value) })}
+                      className="w-full h-7 px-1.5 border border-border rounded-sm text-xs font-mono bg-surface"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="border-t border-border pt-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">Bulk Seat Generator</h2>
               <div className="grid grid-cols-3 gap-1.5 mb-2">
-                <input value={bulkPrefix} onChange={(e) => setBulkPrefix(e.target.value)} className="h-8 px-2 border border-border rounded-sm text-xs" placeholder="Prefix" />
-                <input type="number" min={1} max={20} value={bulkRows} onChange={(e) => setBulkRows(Number(e.target.value))} className="h-8 px-2 border border-border rounded-sm text-xs" placeholder="Rows" />
-                <input type="number" min={1} max={20} value={bulkCols} onChange={(e) => setBulkCols(Number(e.target.value))} className="h-8 px-2 border border-border rounded-sm text-xs" placeholder="Cols" />
+                <input value={bulkPrefix} onChange={(e) => setBulkPrefix(e.target.value)} className="h-8 px-2 border border-border rounded-sm text-xs bg-surface" placeholder="Prefix" />
+                <input type="number" min={1} max={20} value={bulkRows} onChange={(e) => setBulkRows(Number(e.target.value))} className="h-8 px-2 border border-border rounded-sm text-xs bg-surface" placeholder="Rows" />
+                <input type="number" min={1} max={20} value={bulkCols} onChange={(e) => setBulkCols(Number(e.target.value))} className="h-8 px-2 border border-border rounded-sm text-xs bg-surface" placeholder="Cols" />
               </div>
               <button
                 onClick={() => store.bulkGenerateSeats(bulkPrefix, bulkRows, bulkCols, 60, 60)}
@@ -266,8 +370,8 @@ export default function FloorEditorPage() {
                     <tr>
                       <th className="p-2.5">Label</th>
                       <th className="p-2.5">Type</th>
-                      <th className="p-2.5">X</th>
-                      <th className="p-2.5">Y</th>
+                      <th className="p-2.5">Size</th>
+                      <th className="p-2.5">Pos</th>
                       <th className="p-2.5">Action</th>
                     </tr>
                   </thead>
@@ -276,8 +380,8 @@ export default function FloorEditorPage() {
                       <tr key={el.id} className="border-b border-border">
                         <td className="p-2.5 font-mono">{el.label}</td>
                         <td className="p-2.5">{el.type}</td>
-                        <td className="p-2.5 font-mono">{el.x}</td>
-                        <td className="p-2.5 font-mono">{el.y}</td>
+                        <td className="p-2.5 font-mono">{el.width}×{el.height}</td>
+                        <td className="p-2.5 font-mono">{el.x}, {el.y}</td>
                         <td className="p-2.5">
                           <button
                             onClick={() => {

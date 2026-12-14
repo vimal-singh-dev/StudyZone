@@ -5,13 +5,19 @@ export type ElementType =
   | "CABIN"
   | "ACCESSIBLE_DESK"
   | "SHARED_TABLE"
+  | "GROUP_POD"
+  | "COMPUTER_LAB"
+  | "CHAIR"
   | "WALL"
   | "DOOR"
   | "WINDOW"
   | "PARTITION"
   | "LOCKER"
+  | "CHARGING_STATION"
   | "AC_UNIT"
+  | "FAN"
   | "RECEPTION"
+  | "AISLE"
   | "EXIT";
 
 export interface FloorElement {
@@ -39,6 +45,8 @@ interface EditorState {
   setElements: (els: FloorElement[], pushHistory?: boolean) => void;
   addElement: (el: FloorElement) => void;
   updateElement: (id: string, patch: Partial<FloorElement>) => void;
+  resizeSelected: (dw: number, dh: number) => void;
+  duplicateSelected: () => void;
   removeSelected: () => void;
   selectElement: (id: string, multi?: boolean) => void;
   clearSelection: () => void;
@@ -80,6 +88,37 @@ export const useFloorEditorStore = create<EditorState>((set, get) => ({
       elements: s.elements.map((e) => (e.id === id ? { ...e, ...patch } : e)),
     })),
 
+  resizeSelected: (dw, dh) =>
+    set((s) => ({
+      history: [...s.history.slice(-30), s.elements],
+      future: [],
+      elements: s.elements.map((e) =>
+        s.selectedIds.includes(e.id)
+          ? { ...e, width: Math.max(12, e.width + dw), height: Math.max(12, e.height + dh) }
+          : e
+      ),
+    })),
+
+  duplicateSelected: () =>
+    set((s) => {
+      const copies = s.elements
+        .filter((e) => s.selectedIds.includes(e.id))
+        .map((e) => ({
+          ...e,
+          id: crypto.randomUUID(),
+          label: `${e.label}-COPY`,
+          x: e.x + 20,
+          y: e.y + 20,
+        }));
+      if (copies.length === 0) return s;
+      return {
+        history: [...s.history.slice(-30), s.elements],
+        future: [],
+        elements: [...s.elements, ...copies],
+        selectedIds: copies.map((c) => c.id),
+      };
+    }),
+
   removeSelected: () =>
     set((s) => ({
       history: [...s.history.slice(-30), s.elements],
@@ -110,6 +149,7 @@ export const useFloorEditorStore = create<EditorState>((set, get) => ({
           id: crypto.randomUUID(),
           type: "DESK",
           label: code,
+          zone: "Main Wing",
           x: startX + c * 80,
           y: startY + r * 80,
           width: 56,

@@ -21,7 +21,9 @@ import java.util.*;
 
 @Service
 public class FloorPlanService {
-    private static final Set<String> SEAT_TYPES = Set.of("DESK", "CABIN", "ACCESSIBLE_DESK", "SHARED_TABLE");
+    private static final Set<String> SEAT_TYPES = Set.of(
+            "DESK", "CABIN", "ACCESSIBLE_DESK", "SHARED_TABLE", "GROUP_POD", "COMPUTER_LAB", "CHAIR"
+    );
 
     private final FloorPlanRepository floorPlanRepository;
     private final RoomRepository roomRepository;

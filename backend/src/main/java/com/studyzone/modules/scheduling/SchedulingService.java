@@ -6,6 +6,10 @@ import com.studyzone.common.exception.ResourceNotFoundException;
 import com.studyzone.common.security.TenantContext;
 import com.studyzone.modules.members.Member;
 import com.studyzone.modules.members.MemberRepository;
+import com.studyzone.modules.memberships.Membership;
+import com.studyzone.modules.memberships.MembershipPlan;
+import com.studyzone.modules.memberships.MembershipPlanRepository;
+import com.studyzone.modules.memberships.MembershipRepository;
 import com.studyzone.modules.seating.Seat;
 import com.studyzone.modules.seating.SeatRepository;
 import jakarta.validation.Valid;
@@ -28,15 +32,20 @@ public class SchedulingService {
     private final SeatTransferRepository transferRepository;
     private final SeatRepository seatRepository;
     private final MemberRepository memberRepository;
+    private final MembershipRepository membershipRepository;
+    private final MembershipPlanRepository planRepository;
 
     public SchedulingService(ShiftRepository shiftRepository, SeatAllocationRepository allocationRepository,
                              SeatTransferRepository transferRepository, SeatRepository seatRepository,
-                             MemberRepository memberRepository) {
+                             MemberRepository memberRepository, MembershipRepository membershipRepository,
+                             MembershipPlanRepository planRepository) {
         this.shiftRepository = shiftRepository;
         this.allocationRepository = allocationRepository;
         this.transferRepository = transferRepository;
         this.seatRepository = seatRepository;
         this.memberRepository = memberRepository;
+        this.membershipRepository = membershipRepository;
+        this.planRepository = planRepository;
     }
 
     public List<Shift> listShifts(UUID branchId) {
@@ -205,6 +214,7 @@ public class SchedulingService {
             bySeat.computeIfAbsent(sa.getSeatId(), k -> new ArrayList<>()).add(sa);
         }
         Map<UUID, Member> memberCache = new HashMap<>();
+        Map<UUID, MembershipPlan> planCache = new HashMap<>();
         return seats.stream().map(s -> {
             List<SeatAllocation> seatAllocs = bySeat.getOrDefault(s.getId(), List.of());
             String computedStatus = !"AVAILABLE".equals(s.getPhysicalStatus())
@@ -213,9 +223,17 @@ public class SchedulingService {
             List<LiveAllocationInfo> allocInfos = seatAllocs.stream().map(sa -> {
                 Member m = memberCache.computeIfAbsent(sa.getMemberId(),
                         id -> memberRepository.findByIdAndTenantId(id, tenantId).orElse(null));
+                Membership activeMs = membershipRepository
+                        .findFirstByTenantIdAndMemberIdAndStatusOrderByEndDateDesc(tenantId, sa.getMemberId(), "ACTIVE")
+                        .orElse(null);
+                MembershipPlan plan = activeMs != null
+                        ? planCache.computeIfAbsent(activeMs.getPlanId(),
+                            id -> planRepository.findByIdAndTenantId(id, tenantId).orElse(null))
+                        : null;
                 return new LiveAllocationInfo(sa.getId(), sa.getMemberId(),
                         m != null ? m.getFullName() : "Member", m != null ? m.getMemberCode() : "",
-                        sa.getShiftId(), sa.getStartAt(), sa.getEndAt());
+                        sa.getShiftId(), plan != null ? plan.getId() : null,
+                        plan != null ? plan.getName() : null, sa.getStartAt(), sa.getEndAt());
             }).toList();
             return new LiveSeatView(s.getId(), s.getRoomId(), s.getSeatCode(), s.getSeatType(),
                     s.getPhysicalStatus(), computedStatus, s.getXPos(), s.getYPos(),
@@ -245,7 +263,7 @@ public class SchedulingService {
     public record SwapSeatsRequest(@NotNull UUID allocationAId, @NotNull UUID allocationBId, String reason) {}
 
     public record LiveAllocationInfo(UUID allocationId, UUID memberId, String memberName, String memberCode,
-                                     UUID shiftId, Instant startAt, Instant endAt) {}
+                                     UUID shiftId, UUID planId, String planName, Instant startAt, Instant endAt) {}
 
     public record LiveSeatView(UUID seatId, UUID roomId, String seatCode, String seatType,
                                String physicalStatus, String status, double xPos, double yPos,

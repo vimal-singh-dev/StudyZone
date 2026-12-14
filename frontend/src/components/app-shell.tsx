@@ -43,6 +43,11 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
+    const saved = localStorage.getItem("sz-theme");
+    if (saved === "dark") {
+      setDark(true);
+      document.documentElement.classList.add("dark");
+    }
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -59,6 +64,7 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
   function toggleTheme() {
     const next = !dark;
     setDark(next);
+    localStorage.setItem("sz-theme", next ? "dark" : "light");
     document.documentElement.classList.toggle("dark", next);
   }
 
@@ -91,7 +97,7 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
                 href={item.href}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs font-medium transition-colors ${
                   active
-                    ? "bg-subtle text-accent"
+                    ? "bg-subtle text-accent dark:border dark:border-indigo-500/30"
                     : "text-muted hover:text-ink hover:bg-subtle/60"
                 }`}
               >
