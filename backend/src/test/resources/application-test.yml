@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:studyzone_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+
+studyzone:
+  security:
+    jwt-secret: test-only-jwt-secret-key-minimum-64-characters-long-for-unit-tests-123456
+    cookie-secure: false
+  notifications:
+    provider: MOCK

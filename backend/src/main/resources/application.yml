@@ -1,0 +1,64 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: studyzone-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/studyzone}
+    username: ${SPRING_DATASOURCE_USERNAME:studyzone}
+    password: ${SPRING_DATASOURCE_PASSWORD:studyzone_dev_password_change_me}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+studyzone:
+  security:
+    jwt-secret: ${JWT_SECRET:dev-only-jwt-secret-key-minimum-64-characters-long-replace-in-production}
+    access-token-expiry-seconds: ${JWT_ACCESS_EXPIRY_SECONDS:900}
+    refresh-token-expiry-seconds: ${JWT_REFRESH_EXPIRY_SECONDS:604800}
+    cookie-secure: ${COOKIE_SECURE:false}
+    cors-allowed-origins: ${FRONTEND_URL:http://localhost:3000}
+  defaults:
+    timezone: ${APP_TIMEZONE:Asia/Kolkata}
+    currency: ${APP_CURRENCY:INR}
+  notifications:
+    provider: ${NOTIFICATION_PROVIDER:MOCK}
+  payments:
+    gateway-mode: ${PAYMENT_GATEWAY_MODE:SANDBOX}

@@ -1,0 +1,16 @@
+{
+  "name": "StudyZone — Study Space Management",
+  "short_name": "StudyZone",
+  "description": "Visual study space management, seat allocation, attendance, and billing platform.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F7F7F5",
+  "theme_color": "#365C49",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

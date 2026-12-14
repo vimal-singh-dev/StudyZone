@@ -10,10 +10,10 @@
 - [x] Phase 3: UI/UX & Japanese Minimalism Design System (`docs/DESIGN_SYSTEM.md`)
 
 ## Milestone 2: Monorepo Initialization (Phase 4)
-- [ ] Create monorepo directory structure (`frontend/`, `backend/`, `infrastructure/`, `tests/`, `scripts/`, `docs/`, `.github/workflows/`)
-- [ ] Initialize Spring Boot 3.x (Java 21) backend with Maven Wrapper, Flyway, PostgreSQL, Redis, Actuator, OpenAPI
-- [ ] Initialize Next.js (App Router, TypeScript, Tailwind CSS, Radix/shadcn, React Konva, Zustand, TanStack Query, Recharts, PWA)
-- [ ] Configure Docker Compose (`docker-compose.yml`, `docker-compose.prod.yml`), `.env.example`, `README.md`
+- [x] Create monorepo directory structure (`frontend/`, `backend/`, `infrastructure/`, `tests/`, `scripts/`, `docs/`, `.github/workflows/`)
+- [x] Initialize Spring Boot 3.4 (Java 21) backend with Maven Wrapper, Flyway, PostgreSQL, Redis, Actuator, OpenAPI
+- [x] Initialize Next.js 15 (App Router, TypeScript, Tailwind CSS, Radix, React Konva, Zustand, TanStack Query, Recharts, PWA)
+- [x] Configure Docker Compose (`docker-compose.yml`, `docker-compose.prod.yml`), `.env.example`, `README.md`
 
 ## Milestone 3: Core P0 Modules (Phases 5–11)
 - [ ] Phase 5: Identity, Authentication, RBAC, Branch-scoped & Tenant-scoped Authorization
