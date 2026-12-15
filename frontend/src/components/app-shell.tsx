@@ -19,6 +19,8 @@ import {
   Command,
   Sun,
   Moon,
+  PanelLeft,
+  X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
@@ -41,6 +43,8 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
   const [dark, setDark] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem("sz-theme");
@@ -79,55 +83,108 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex">
-      <aside className="w-56 shrink-0 border-r border-border bg-surface hidden md:flex flex-col">
-        <div className="h-14 px-4 border-b border-border flex items-center gap-2">
-          <div className="w-6 h-6 rounded-sm bg-accent flex items-center justify-center text-white text-xs font-semibold">
-            SZ
+      {sidebarOpen && (
+        <aside className="w-60 shrink-0 border-r border-border bg-surface hidden md:flex flex-col transition-all">
+          <div className="h-14 px-4 border-b border-border flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-6 h-6 rounded-sm liquid-pill flex items-center justify-center text-white text-xs font-semibold shrink-0">
+                SZ
+              </div>
+              <span className="font-semibold text-xs tracking-tight truncate">StudyZone Management System</span>
+            </div>
           </div>
-          <span className="font-semibold text-sm tracking-tight">StudyZone</span>
-        </div>
 
-        <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href;
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs font-medium transition-colors ${
-                  active
-                    ? "bg-subtle text-accent dark:border dark:border-indigo-500/30"
-                    : "text-muted hover:text-ink hover:bg-subtle/60"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+          <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
+            {NAV_ITEMS.map((item) => {
+              const active = pathname === item.href;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-subtle text-accent dark:border dark:border-indigo-500/30"
+                      : "text-muted hover:text-ink hover:bg-subtle/60"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-        <div className="p-2 border-t border-border space-y-1">
-          <Link
-            href="/reception"
-            className="flex items-center justify-center py-1.5 px-3 rounded-sm border border-border text-xs font-medium hover:bg-subtle"
+          <div className="p-2 border-t border-border space-y-1">
+            <Link
+              href="/reception"
+              className="flex items-center justify-center py-1.5 px-3 rounded-sm border border-border text-xs font-medium hover:bg-subtle"
+            >
+              Reception Kiosk
+            </Link>
+            <button
+              onClick={handleLogout}
+              className="w-full flex items-center gap-2 px-3 py-1.5 rounded-sm text-xs text-muted hover:text-error hover:bg-subtle"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 md:hidden flex" onClick={() => setMobileMenuOpen(false)}>
+          <aside
+            className="w-64 bg-surface border-r border-border flex flex-col h-full"
+            onClick={(e) => e.stopPropagation()}
           >
-            Reception Kiosk
-          </Link>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3 py-1.5 rounded-sm text-xs text-muted hover:text-error hover:bg-subtle"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out</span>
-          </button>
+            <div className="h-14 px-4 border-b border-border flex items-center justify-between">
+              <span className="font-semibold text-xs">StudyZone Management System</span>
+              <button onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
+              {NAV_ITEMS.map((item) => {
+                const active = pathname === item.href;
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-sm text-xs font-medium ${
+                      active ? "bg-subtle text-accent" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </aside>
         </div>
-      </aside>
+      )}
 
       <div className="flex-1 flex flex-col min-w-0">
         <header className="h-14 border-b border-border bg-surface px-4 md:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label="Toggle sidebar"
+              className="hidden md:flex h-8 w-8 rounded-sm border border-border bg-surface items-center justify-center text-muted hover:text-ink"
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open menu"
+              className="md:hidden h-8 w-8 rounded-sm border border-border bg-surface flex items-center justify-center text-muted hover:text-ink"
+            >
+              <PanelLeft className="w-4 h-4" />
+            </button>
             <h1 className="text-sm font-semibold truncate">{title}</h1>
           </div>
 

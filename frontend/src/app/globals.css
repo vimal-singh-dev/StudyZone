@@ -89,3 +89,29 @@ body {
 * {
   border-color: var(--border);
 }
+
+input,
+select,
+textarea {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: rgba(9, 13, 26, 0.85);
+  color: #F8FAFC;
+  border-color: rgba(99, 102, 241, 0.32);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748B;
+}
+
+.dark option {
+  background-color: #090D1A;
+  color: #F8FAFC;
+}

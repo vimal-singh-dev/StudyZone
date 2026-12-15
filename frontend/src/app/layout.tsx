@@ -7,8 +7,8 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "StudyZone — Study Space Management",
-  description: "Visual study space management, seat allocation, attendance, and billing platform.",
+  title: "StudyZone Management System",
+  description: "Standalone study space management, visual floor plan, shift allocation, attendance, and billing platform.",
   manifest: "/manifest.json",
 };
 
