@@ -1,4 +1,4 @@
-# StudyZone V2.0.0
+# StudyZone Management System
 
 **Standalone Study Space Management System** for private study libraries, reading rooms, examination preparation centres, and shared study spaces.
 
