@@ -66,6 +66,8 @@ export default function FloorEditorPage() {
   const store = useFloorEditorStore();
   const stageRef = useRef<Konva.Stage | null>(null);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
+  const [branchId, setBranchId] = useState<string>("");
+  const [creatingRoom, setCreatingRoom] = useState<boolean>(false);
   const [roomId, setRoomId] = useState<string>("");
   const [floorPlanId, setFloorPlanId] = useState<string | null>(null);
   const [version, setVersion] = useState<number>(0);
@@ -122,6 +124,7 @@ export default function FloorEditorPage() {
       try {
         const branches = await apiFetch<{ id: string }[]>("/branches");
         if (branches.length === 0) return;
+        setBranchId(branches[0].id);
         const tree = await apiFetch<{ floors: { rooms: RoomOption[] }[] }[]>(
           `/workspace/tree?branchId=${branches[0].id}`
         );
@@ -151,12 +154,15 @@ export default function FloorEditorPage() {
   }, [roomId]);
 
   async function createQuickRoom() {
+    if (!branchId || creatingRoom) return;
+    setCreatingRoom(true);
+    setStatusMsg(null);
     try {
-      const branches = await apiFetch<{ id: string }[]>("/branches");
-      if (branches.length === 0) return;
+      const nextNum = rooms.length + 1;
+      const roomName = `Reading Hall ${String.fromCharCode(64 + Math.min(26, nextNum))}`;
       const bld = await apiFetch<{ id: string }>("/workspace/buildings", {
         method: "POST",
-        body: JSON.stringify({ branchId: branches[0].id, name: "Main Building" }),
+        body: JSON.stringify({ branchId, name: "Main Building" }),
       });
       const flr = await apiFetch<{ id: string }>("/workspace/floors", {
         method: "POST",
@@ -164,13 +170,15 @@ export default function FloorEditorPage() {
       });
       const rm = await apiFetch<RoomOption>("/workspace/rooms", {
         method: "POST",
-        body: JSON.stringify({ floorId: flr.id, name: "Reading Hall A", hasAc: true }),
+        body: JSON.stringify({ floorId: flr.id, name: roomName, hasAc: true }),
       });
       setRooms((prev) => [...prev, rm]);
       setRoomId(rm.id);
-      setStatusMsg("Created Reading Hall A.");
+      setStatusMsg(`Created ${roomName}.`);
     } catch (err) {
       setStatusMsg(err instanceof ApiError ? err.detail : "Failed to create room");
+    } finally {
+      setCreatingRoom(false);
     }
   }
 
@@ -256,9 +264,10 @@ export default function FloorEditorPage() {
             </select>
             <button
               onClick={createQuickRoom}
-              className="h-8 px-2.5 rounded-sm border border-border text-xs hover:bg-subtle inline-flex items-center gap-1"
+              disabled={!branchId || creatingRoom}
+              className="h-8 px-2.5 rounded-sm border border-border text-xs hover:bg-subtle disabled:opacity-40 inline-flex items-center gap-1"
             >
-              <Plus className="w-3.5 h-3.5" /> New Room
+              <Plus className="w-3.5 h-3.5" /> {creatingRoom ? "Creating..." : "New Room"}
             </button>
             <select
               value={`${canvasW}x${canvasH}`}

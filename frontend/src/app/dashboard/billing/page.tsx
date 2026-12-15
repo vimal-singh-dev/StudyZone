@@ -195,7 +195,7 @@ export default function BillingPage() {
                 </div>
               ))}
               {expenses.map((ex) => (
-                <div key={ex.id} className="py-2 flex items-center justify-between text-error">
+                <div key={ex.id} className="py-2 flex items-center justify-between text-error font-medium">
                   <span>{ex.category} {ex.vendorName ? `· ${ex.vendorName}` : ""}</span>
                   <span className="font-mono">-₹{ex.amount}</span>
                 </div>

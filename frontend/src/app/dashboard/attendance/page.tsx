@@ -153,15 +153,21 @@ export default function AttendancePage() {
               </tr>
             </thead>
             <tbody>
-              {records.map((r) => (
-                <tr key={r.id} className="border-b border-border">
-                  <td className="p-3 font-mono">{r.memberId.slice(0, 8)}</td>
-                  <td className="p-3">{r.method}</td>
-                  <td className="p-3 font-mono">{new Date(r.checkInAt).toLocaleString()}</td>
-                  <td className="p-3 font-mono">{r.checkOutAt ? new Date(r.checkOutAt).toLocaleString() : "Active"}</td>
-                  <td className="p-3 font-mono">{r.durationMinutes ? `${r.durationMinutes} min` : "—"}</td>
-                </tr>
-              ))}
+              {records.map((r) => {
+                const mem = members.find((m) => m.id === r.memberId);
+                return (
+                  <tr key={r.id} className="border-b border-border">
+                    <td className="p-3">
+                      <span className="font-medium">{mem ? mem.fullName : r.memberId.slice(0, 8)}</span>
+                      {mem && <span className="font-mono text-muted ml-1.5">({mem.memberCode})</span>}
+                    </td>
+                    <td className="p-3">{r.method}</td>
+                    <td className="p-3 font-mono">{new Date(r.checkInAt).toLocaleString()}</td>
+                    <td className="p-3 font-mono">{r.checkOutAt ? new Date(r.checkOutAt).toLocaleString() : "Active"}</td>
+                    <td className="p-3 font-mono">{r.durationMinutes ? `${r.durationMinutes} min` : "—"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

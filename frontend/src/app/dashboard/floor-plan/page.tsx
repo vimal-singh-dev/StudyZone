@@ -103,19 +103,22 @@ export default function LiveFloorPlanPage() {
     ).catch(() => []);
     const flatRooms = tree.flatMap((b) => b.floors.flatMap((f) => f.rooms));
     setRooms(flatRooms);
-    const activeRoom = rId !== undefined ? rId : roomId || flatRooms[0]?.id || "";
-    setRoomId(activeRoom);
 
-    const [live, mems, sh, pl] = await Promise.all([
-      apiFetch<LiveSeat[]>(
-        activeRoom
-          ? `/live-floor?branchId=${activeBranch}&roomId=${activeRoom}`
-          : `/live-floor?branchId=${activeBranch}`
-      ),
+    const [branchLive, mems, sh, pl] = await Promise.all([
+      apiFetch<LiveSeat[]>(`/live-floor?branchId=${activeBranch}`),
       apiFetch<MemberOption[]>(`/members?branchId=${activeBranch}`),
       apiFetch<ShiftOption[]>(`/shifts?branchId=${activeBranch}`),
       apiFetch<PlanOption[]>(`/membership-plans?branchId=${activeBranch}`),
     ]);
+
+    let activeRoom = rId !== undefined ? rId : roomId;
+    if (!activeRoom && flatRooms.length > 0) {
+      const roomWithSeats = flatRooms.find((r) => branchLive.some((s) => s.roomId === r.id));
+      activeRoom = (roomWithSeats || flatRooms[0]).id;
+    }
+    setRoomId(activeRoom);
+
+    const live = activeRoom ? branchLive.filter((s) => s.roomId === activeRoom) : branchLive;
     setSeats(live);
     setMembers(mems);
     setShifts(sh);
