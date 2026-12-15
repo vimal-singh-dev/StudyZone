@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -70,6 +71,10 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest req, HttpServletRequest httpReq, HttpServletResponse httpRes) {
+        String normalizedEmail = req.email().trim().toLowerCase();
+        if (!userRepository.findByEmailIgnoreCase(normalizedEmail).isEmpty()) {
+            throw new ConflictException("An account with email " + normalizedEmail + " already exists");
+        }
         String slug = req.businessName().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
         if (slug.isBlank()) slug = "library-" + UUID.randomUUID().toString().substring(0, 6);
         if (tenantRepository.existsBySlug(slug)) {
@@ -279,12 +284,15 @@ public class AuthService {
             @NotBlank String businessName,
             String branchName,
             @NotBlank String fullName,
-            @NotBlank @Email String email,
-            String phone,
+            @NotBlank @Email @Pattern(regexp = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "Enter a valid email address with a domain") String email,
+            @Pattern(regexp = "^$|^(\\+91[\\-\\s]?)?[6-9]\\d{9}$|^\\+[1-9]\\d{7,14}$", message = "Enter a valid 10-digit mobile number or +E.164 number") String phone,
             @NotBlank @Size(min = 8, max = 100) String password
     ) {}
 
-    public record LoginRequest(@NotBlank @Email String email, @NotBlank String password) {}
+    public record LoginRequest(
+            @NotBlank @Email @Pattern(regexp = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "Enter a valid email address") String email,
+            @NotBlank String password
+    ) {}
 
     public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8) String newPassword) {}
 

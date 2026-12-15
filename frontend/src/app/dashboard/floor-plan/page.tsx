@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { apiFetch, ApiError } from "@/lib/api";
+import { validateEmail, validatePhone } from "@/lib/validation";
 import type { FloorElement } from "@/store/floor-editor-store";
 import { User, Wrench, CheckCircle2, ArrowRightLeft, X, UserPlus, RefreshCw, Map, LayoutGrid, ZoomIn, ZoomOut } from "lucide-react";
 
@@ -183,6 +184,16 @@ export default function LiveFloorPlanPage() {
     e.preventDefault();
     if (!selected) return;
     setMsg(null);
+    const phoneErr = validatePhone(regForm.mobile, true);
+    if (phoneErr) {
+      setMsg(phoneErr);
+      return;
+    }
+    const emailErr = validateEmail(regForm.email, false);
+    if (emailErr) {
+      setMsg(emailErr);
+      return;
+    }
     try {
       const newMember = await apiFetch<MemberOption>("/members", {
         method: "POST",

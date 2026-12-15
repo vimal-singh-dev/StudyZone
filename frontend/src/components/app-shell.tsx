@@ -52,6 +52,12 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
       setDark(true);
       document.documentElement.classList.add("dark");
     }
+    apiFetch("/auth/me").catch((err) => {
+      if (err && typeof err === "object" && "status" in err && (err as { status: number }).status === 401) {
+        setAccessToken(null);
+        router.replace("/login");
+      }
+    });
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -63,7 +69,7 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [router]);
 
   function toggleTheme() {
     const next = !dark;

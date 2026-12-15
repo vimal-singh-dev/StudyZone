@@ -129,4 +129,50 @@ class AuthAndTenancyIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Account temporarily locked due to repeated failed attempts"));
     }
+
+    @Test
+    void rejectsInvalidEmailPhoneAndDuplicateRegistration() throws Exception {
+        // Invalid email without TLD
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "businessName": "Bad Email Lib",
+                                  "fullName": "Test",
+                                  "email": "user@gmail",
+                                  "phone": "9876543210",
+                                  "password": "Password123!"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        // Invalid phone number
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "businessName": "Bad Phone Lib",
+                                  "fullName": "Test",
+                                  "email": "valid@gmail.com",
+                                  "phone": "12345",
+                                  "password": "Password123!"
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        // Valid registration followed by duplicate email
+        String validReg = """
+                {
+                  "businessName": "Unique Lib",
+                  "fullName": "Test",
+                  "email": "unique@gmail.com",
+                  "phone": "9876543210",
+                  "password": "Password123!"
+                }
+                """;
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(validReg))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(validReg))
+                .andExpect(status().isConflict());
+    }
 }

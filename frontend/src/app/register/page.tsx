@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError, setAccessToken } from "@/lib/api";
+import { validateEmail, validatePhone } from "@/lib/validation";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -21,6 +22,16 @@ export default function RegisterPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const emailErr = validateEmail(form.email, true);
+    if (emailErr) {
+      setError(emailErr);
+      return;
+    }
+    const phoneErr = validatePhone(form.phone, false);
+    if (phoneErr) {
+      setError(phoneErr);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiFetch<{ accessToken?: string }>("/auth/register", {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiError, setAccessToken } from "@/lib/api";
+import { validateEmail } from "@/lib/validation";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,6 +16,11 @@ export default function LoginPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const emailErr = validateEmail(email, true);
+    if (emailErr) {
+      setError(emailErr);
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiFetch<{ accessToken?: string; user: { role: string } }>("/auth/login", {

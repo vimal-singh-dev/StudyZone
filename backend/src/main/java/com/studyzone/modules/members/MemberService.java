@@ -6,6 +6,7 @@ import com.studyzone.common.security.TenantContext;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,8 +81,8 @@ public class MemberService {
     public record CreateMemberRequest(
             @NotNull UUID branchId,
             @NotBlank String fullName,
-            @NotBlank String mobile,
-            String email,
+            @NotBlank @Pattern(regexp = "^(\\+91[\\-\\s]?)?[6-9]\\d{9}$|^\\+[1-9]\\d{7,14}$", message = "Enter a valid 10-digit mobile number or +E.164 number") String mobile,
+            @Pattern(regexp = "^$|^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "Enter a valid email address") String email,
             String institution,
             String course,
             String examCategory,

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { apiFetch, ApiError } from "@/lib/api";
+import { validateEmail, validatePhone } from "@/lib/validation";
 import { Plus, Search } from "lucide-react";
 
 interface Member {
@@ -41,6 +42,16 @@ export default function MembersPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const phoneErr = validatePhone(form.mobile, true);
+    if (phoneErr) {
+      setError(phoneErr);
+      return;
+    }
+    const emailErr = validateEmail(form.email, false);
+    if (emailErr) {
+      setError(emailErr);
+      return;
+    }
     try {
       await apiFetch("/members", {
         method: "POST",
