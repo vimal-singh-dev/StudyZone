@@ -1,6 +1,6 @@
-# StudyZone V2.0.0 — Frozen Product & Engineering Specification
+# StudyZone Management System — Frozen Product & Engineering Specification
 
-- **Product:** StudyZone
+- **Product:** StudyZone Management System
 - **Version:** 2.0.0
 - **Status:** Frozen Initial Development Baseline
 - **Architecture:** Standalone Modular Monolith (Java 21 + Spring Boot + PostgreSQL + Redis + Next.js + React Konva)

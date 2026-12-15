@@ -3,8 +3,8 @@ import Link from "next/link";
 export default function HelpPage() {
   return (
     <div className="min-h-screen bg-canvas text-ink px-6 py-12 max-w-3xl mx-auto">
-      <Link href="/" className="text-sm font-semibold text-accent">← Back to StudyZone</Link>
-      <h1 className="text-2xl font-semibold mt-6">StudyZone Documentation & Quick Guide</h1>
+      <Link href="/" className="text-sm font-semibold text-accent">← Back to StudyZone Management System</Link>
+      <h1 className="text-2xl font-semibold mt-6">StudyZone Management System — Quick Guide</h1>
       <div className="mt-6 space-y-4">
         {[
           { q: "How do I design my reading room?", a: "Go to Floor Plan Editor, add rooms and desks, snap to grid, and click Publish." },

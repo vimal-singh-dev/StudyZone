@@ -1,4 +1,4 @@
-# StudyZone V2.0.0 — Test & Verification Report
+# StudyZone Management System — Test & Verification Report
 
 **Date:** 2026-12-14  
 **Environment:** Windows 11 · Java 21.0.13.1 LTS · Node v24.16.0 · npm 11.6.2

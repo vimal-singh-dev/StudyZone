@@ -42,7 +42,7 @@ export default function RegisterPage() {
           <div className="w-6 h-6 rounded-sm bg-accent flex items-center justify-center text-white text-xs font-semibold">
             SZ
           </div>
-          <span className="font-semibold text-sm">StudyZone</span>
+          <span className="font-semibold text-sm">StudyZone Management System</span>
         </div>
 
         <h1 className="text-lg font-semibold text-ink">Create library workspace</h1>

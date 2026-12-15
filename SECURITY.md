@@ -1,4 +1,4 @@
-# Security Policy — StudyZone V2.0.0
+# Security Policy — StudyZone Management System
 
 ## Threat Model & Controls (STRIDE Summary)
 - **Spoofing / Auth Bypass:** BCrypt (cost 12), HMAC-SHA256 JWT in `HttpOnly`, `SameSite=Lax` cookies, server-side `user_sessions` revocation, 5-attempt brute-force lockout.

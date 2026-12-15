@@ -1,4 +1,4 @@
-# StudyZone V2.0.0 — User Manual
+# StudyZone Management System — User Manual
 
 ## Owner & Manager Workflow
 1. **Register Workspace:** Create your library business and main branch at `/register`.

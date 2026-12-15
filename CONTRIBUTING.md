@@ -1,4 +1,4 @@
-# Contributing to StudyZone V2.0.0
+# Contributing to StudyZone Management System
 
 ## Development Workflow
 1. Create a feature branch from `main`.

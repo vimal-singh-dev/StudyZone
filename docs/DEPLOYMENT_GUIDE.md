@@ -1,4 +1,4 @@
-# Deployment Guide — StudyZone V2.0.0
+# Deployment Guide — StudyZone Management System
 
 ## 1. Local Development
 ```bash

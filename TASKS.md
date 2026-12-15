@@ -1,4 +1,4 @@
-# StudyZone V2.0.0 — Master Task Tracker
+# StudyZone Management System — Master Task Tracker
 
 ## Milestone 1: Foundation & Planning
 - [x] Inspect workspace and local toolchain

@@ -13,8 +13,8 @@
     <groupId>com.studyzone</groupId>
     <artifactId>studyzone-backend</artifactId>
     <version>2.0.0</version>
-    <name>StudyZone Backend</name>
-    <description>StudyZone V2.0.0 Standalone Study Space Management System</description>
+    <name>StudyZone Management System</name>
+    <description>StudyZone Management System — Standalone Study Space Management Platform</description>
 
     <properties>
         <java.version>21</java.version>

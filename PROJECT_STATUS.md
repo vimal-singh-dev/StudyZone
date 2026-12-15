@@ -1,4 +1,4 @@
-# StudyZone V2.0.0 — Project Status
+# StudyZone Management System — Project Status
 
 **Last Updated:** 2026-12-14  
 **Current Phase:** V2.0.0 Core Implementation Complete (Verified Locally & Pushed to GitHub)  
