@@ -20,7 +20,7 @@ jobs:
           java-version: "21"
           cache: maven
       - name: Compile and Test
-        run: chmod +x mvnw && ./mvnw verify -B
+        run: mvn verify -B
 
   frontend-ci:
     runs-on: ubuntu-latest
