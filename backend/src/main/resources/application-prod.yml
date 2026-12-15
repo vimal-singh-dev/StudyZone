@@ -4,6 +4,10 @@ server:
   forward-headers-strategy: framework
 
 spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
@@ -22,6 +26,11 @@ spring:
     redis:
       repositories:
         enabled: false
+
+management:
+  health:
+    redis:
+      enabled: false
 
 studyzone:
   security:
