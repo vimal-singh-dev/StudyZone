@@ -48,26 +48,38 @@ export default function PlansAndShiftsPage() {
   }
 
   useEffect(() => {
-    load().catch(() => {});
+    load().catch((err) => {
+      if (err instanceof ApiError && err.status === 401) {
+        setMsg("Please sign in to manage plans and shifts.");
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function addPlan(e: React.FormEvent) {
     e.preventDefault();
     setMsg(null);
-    await apiFetch("/membership-plans", {
-      method: "POST",
-      body: JSON.stringify({
-        branchId,
-        name: planForm.name,
-        price: Number(planForm.price),
-        durationUnit: planForm.durationUnit,
-        seatTier: planForm.seatTier,
-      }),
-    });
-    setPlanForm({ name: "", price: "1200", durationUnit: "MONTHLY", seatTier: "STANDARD" });
-    setMsg("Plan added.");
-    await load();
+    if (!branchId) {
+      setMsg("No active branch found. Please sign in first.");
+      return;
+    }
+    try {
+      await apiFetch("/membership-plans", {
+        method: "POST",
+        body: JSON.stringify({
+          branchId,
+          name: planForm.name,
+          price: Number(planForm.price),
+          durationUnit: planForm.durationUnit,
+          seatTier: planForm.seatTier,
+        }),
+      });
+      setPlanForm({ name: "", price: "1200", durationUnit: "MONTHLY", seatTier: "STANDARD" });
+      setMsg("Plan added.");
+      await load();
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.detail : "Failed to add plan");
+    }
   }
 
   function startEdit(p: Plan) {
@@ -102,17 +114,27 @@ export default function PlansAndShiftsPage() {
 
   async function addShift(e: React.FormEvent) {
     e.preventDefault();
-    await apiFetch("/shifts", {
-      method: "POST",
-      body: JSON.stringify({
-        branchId,
-        name: shiftForm.name,
-        startTime: shiftForm.startTime + ":00",
-        endTime: shiftForm.endTime + ":00",
-      }),
-    });
-    setShiftForm({ name: "", startTime: "06:00", endTime: "14:00" });
-    await load();
+    setMsg(null);
+    if (!branchId) {
+      setMsg("No active branch found. Please sign in first.");
+      return;
+    }
+    try {
+      await apiFetch("/shifts", {
+        method: "POST",
+        body: JSON.stringify({
+          branchId,
+          name: shiftForm.name,
+          startTime: shiftForm.startTime + ":00",
+          endTime: shiftForm.endTime + ":00",
+        }),
+      });
+      setShiftForm({ name: "", startTime: "06:00", endTime: "14:00" });
+      setMsg("Shift added.");
+      await load();
+    } catch (err) {
+      setMsg(err instanceof ApiError ? err.detail : "Failed to add shift");
+    }
   }
 
   return (
