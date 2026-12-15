@@ -167,10 +167,16 @@ public class SchedulingService {
 
         UUID seatA = a.getSeatId();
         UUID seatB = b.getSeatId();
-        a.setSeatId(seatB);
+        // Temporarily mark allocation A as SWAPPING and flush so PostgreSQL's
+        // EXCLUDE USING gist (... WHERE status = 'ACTIVE') does not reject overlapping
+        // seat swaps mid-transaction.
+        a.setStatus("SWAPPING");
+        allocationRepository.saveAndFlush(a);
         b.setSeatId(seatA);
-        allocationRepository.save(a);
-        allocationRepository.save(b);
+        allocationRepository.saveAndFlush(b);
+        a.setSeatId(seatB);
+        a.setStatus("ACTIVE");
+        allocationRepository.saveAndFlush(a);
 
         SeatTransfer logA = new SeatTransfer();
         logA.setTenantId(tenantId);
