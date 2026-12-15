@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi-schema.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "installCommand": "npm install"
+}

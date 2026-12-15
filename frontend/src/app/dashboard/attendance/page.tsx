@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch, ApiError, downloadAuthenticatedFile } from "@/lib/api";
 
 interface AttendanceRecord {
   id: string;
@@ -27,7 +27,6 @@ export default function AttendancePage() {
   const [qrToken, setQrToken] = useState("");
   const [issuedCard, setIssuedCard] = useState<{ cardId: string; cardNumber: string; qrToken: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
 
   async function load() {
     const branches = await apiFetch<{ id: string }[]>("/branches");
@@ -111,14 +110,18 @@ export default function AttendancePage() {
               <div className="p-3 rounded-sm bg-canvas border border-border text-xs space-y-1">
                 <div className="font-mono font-semibold">{issuedCard.cardNumber}</div>
                 <div className="font-mono text-[11px] break-all text-muted">{issuedCard.qrToken}</div>
-                <a
-                  href={`${apiBase}/cards/${issuedCard.cardId}/pdf?token=${encodeURIComponent(issuedCard.qrToken)}`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadAuthenticatedFile(
+                      `/cards/${issuedCard.cardId}/pdf?token=${encodeURIComponent(issuedCard.qrToken)}`,
+                      `card-${issuedCard.cardNumber}.pdf`
+                    )
+                  }
                   className="text-accent hover:underline inline-block mt-1"
                 >
                   Download CR80 Card PDF →
-                </a>
+                </button>
               </div>
             )}
           </div>

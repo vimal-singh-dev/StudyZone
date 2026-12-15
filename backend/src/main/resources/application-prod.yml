@@ -1,0 +1,35 @@
+# Production profile for managed PostgreSQL (Supabase / Neon) and Render / Docker
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+      minimum-idle: 1
+      connection-timeout: 20000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+  data:
+    redis:
+      repositories:
+        enabled: false
+
+studyzone:
+  security:
+    jwt-secret: ${JWT_SECRET}
+    cookie-secure: ${COOKIE_SECURE:true}
+    cookie-same-site: ${COOKIE_SAME_SITE:None}
+    cors-allowed-origins: ${FRONTEND_URL}
+  notifications:
+    provider: ${NOTIFICATION_PROVIDER:MOCK}
+  payments:
+    gateway-mode: ${PAYMENT_GATEWAY_MODE:SANDBOX}

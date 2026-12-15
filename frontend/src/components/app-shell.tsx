@@ -22,7 +22,7 @@ import {
   PanelLeft,
   X,
 } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, setAccessToken } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -74,6 +74,7 @@ export function AppShell({ children, title }: { children: ReactNode; title: stri
 
   async function handleLogout() {
     await apiFetch("/auth/logout", { method: "POST" }).catch(() => {});
+    setAccessToken(null);
     router.push("/login");
   }
 

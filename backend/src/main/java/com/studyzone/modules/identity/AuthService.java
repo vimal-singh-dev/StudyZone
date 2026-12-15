@@ -47,6 +47,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final boolean cookieSecure;
+    private final String cookieSameSite;
 
     public AuthService(
             TenantRepository tenantRepository,
@@ -55,7 +56,8 @@ public class AuthService {
             UserSessionRepository sessionRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            @Value("${studyzone.security.cookie-secure:false}") boolean cookieSecure) {
+            @Value("${studyzone.security.cookie-secure:false}") boolean cookieSecure,
+            @Value("${studyzone.security.cookie-same-site:Lax}") String cookieSameSite) {
         this.tenantRepository = tenantRepository;
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
@@ -63,6 +65,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.cookieSecure = cookieSecure;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @Transactional
@@ -245,7 +248,7 @@ public class AuthService {
         ResponseCookie cookie = ResponseCookie.from(name, value)
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .path("/")
                 .maxAge(maxAge)
                 .build();
@@ -256,7 +259,7 @@ public class AuthService {
         ResponseCookie cookie = ResponseCookie.from(name, "")
                 .httpOnly(true)
                 .secure(cookieSecure)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .path("/")
                 .maxAge(0)
                 .build();

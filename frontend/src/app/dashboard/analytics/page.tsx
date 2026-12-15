@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, downloadAuthenticatedFile } from "@/lib/api";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 
 interface OverviewKpis {
@@ -20,7 +20,6 @@ interface OverviewKpis {
 export default function AnalyticsPage() {
   const [branchId, setBranchId] = useState("");
   const [kpis, setKpis] = useState<OverviewKpis | null>(null);
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
 
   useEffect(() => {
     apiFetch<{ id: string }[]>("/branches")
@@ -52,12 +51,13 @@ export default function AnalyticsPage() {
       <div className="space-y-6">
         <div className="flex justify-end">
           {branchId && (
-            <a
-              href={`${apiBase}/analytics/export.csv?branchId=${branchId}`}
+            <button
+              type="button"
+              onClick={() => downloadAuthenticatedFile(`/analytics/export.csv?branchId=${branchId}`, "studyzone-analytics.csv")}
               className="h-8 px-3 rounded-sm border border-border bg-surface text-xs font-medium inline-flex items-center hover:bg-subtle"
             >
               Export CSV Report
-            </a>
+            </button>
           )}
         </div>
 

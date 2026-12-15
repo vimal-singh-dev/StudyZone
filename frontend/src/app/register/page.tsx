@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch, ApiError, setAccessToken } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -23,10 +23,11 @@ export default function RegisterPage() {
     setError(null);
     setLoading(true);
     try {
-      await apiFetch("/auth/register", {
+      const res = await apiFetch<{ accessToken?: string }>("/auth/register", {
         method: "POST",
         body: JSON.stringify(form),
       });
+      if (res.accessToken) setAccessToken(res.accessToken);
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Registration failed");

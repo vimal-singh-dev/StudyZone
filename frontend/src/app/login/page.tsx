@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch, ApiError, setAccessToken } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -17,10 +17,11 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ user: { role: string } }>("/auth/login", {
+      const res = await apiFetch<{ accessToken?: string; user: { role: string } }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
+      if (res.accessToken) setAccessToken(res.accessToken);
       if (res.user.role === "MEMBER") {
         router.push("/portal");
       } else {

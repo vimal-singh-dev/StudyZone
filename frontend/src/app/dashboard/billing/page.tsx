@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch, ApiError, downloadAuthenticatedFile } from "@/lib/api";
 import { FileDown } from "lucide-react";
 
 interface Invoice {
@@ -47,8 +47,6 @@ export default function BillingPage() {
   const [payForm, setPayForm] = useState({ memberId: "", invoiceId: "", amount: "1200", method: "CASH" });
   const [expForm, setExpForm] = useState({ category: "ELECTRICITY", amount: "", vendorName: "" });
   const [msg, setMsg] = useState<string | null>(null);
-
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080/api/v1";
 
   async function load() {
     const branches = await apiFetch<{ id: string }[]>("/branches");
@@ -173,14 +171,13 @@ export default function BillingPage() {
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="font-mono font-semibold">₹{p.amount}</span>
-                      <a
-                        href={`${apiBase}/payments/${p.id}/receipt.pdf`}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => downloadAuthenticatedFile(`/payments/${p.id}/receipt.pdf`, `receipt-${p.receiptNumber}.pdf`)}
                         className="text-accent hover:underline inline-flex items-center gap-1"
                       >
                         <FileDown className="w-3.5 h-3.5" /> PDF
-                      </a>
+                      </button>
                     </div>
                   </div>
                 ))
