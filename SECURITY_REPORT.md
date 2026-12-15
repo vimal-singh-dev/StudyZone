@@ -15,15 +15,17 @@
 - **Patterns Checked:** Private keys (`-----BEGIN ... PRIVATE KEY-----`), Google API keys (`AIza...`), Stripe live keys (`sk_live_...`), GitHub PATs (`ghp_...`).
 - **Result:** **0 exposed secrets found.**
 
-### 2.2 HTTP Security Headers (`SecurityConfig.java`)
-- **Finding:** `SecurityConfig.java` previously omitted explicit HTTP security response headers.
-- **Resolution:** Added `.headers(...)` enforcing `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
+### 2.2 HTTP Security Headers & Swagger Hardening (`SecurityConfig.java`, `application-prod.yml`, `next.config.ts`)
+- **Resolution:**
+  - `SecurityConfig.java`: Added `.headers(...)` enforcing `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
+  - `application-prod.yml`: Disabled `/v3/api-docs` and `/swagger-ui` by default in production (`SWAGGER_ENABLED:false`).
+  - `frontend/next.config.ts`: Disabled `X-Powered-By` header (`poweredByHeader: false`) and added security response headers on all frontend routes.
 
 ### 2.3 Dependency Vulnerability Scan (`npm audit` in `frontend/`)
-- **Result:** `7 vulnerabilities (1 moderate, 3 high, 3 critical)` reported by `npm audit`:
-  - `next <=16.3.0-preview.10` (running `15.5.12`) — advisory chain includes `postcss` and `sharp` transitive advisories.
-  - `tinypool <=2.1.1` (dev/test runner dependency via `vitest`) — `fix available via npm audit fix --force` (breaking upgrade to `vitest@5.1.2`).
-  - `zod <4.6.6` — `fix available via npm audit fix --force` (breaking upgrade to `zod@4.6.7`).
+- **Result:** `npm audit fix` upgraded `next` to `15.5.29` and patched `sharp`, leaving `6 vulnerabilities (2 moderate, 2 high, 2 critical)` that require breaking major upgrades:
+  - `next` -> `16.5.1` (breaking)
+  - `vitest` / `@vitest/mocker` / `tinypool` (dev/test runner) -> `vitest@5.1.2` (breaking)
+  - `zod` -> `4.6.7` (breaking)
 - **Disposition:** No breaking major upgrades were forced during freeze; upgrading `next`, `zod`, and `vitest` should be scheduled in the next maintenance release before wide SaaS multi-tenant onboarding.
 
 ### 2.4 Remaining Security Gaps

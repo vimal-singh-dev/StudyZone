@@ -43,3 +43,9 @@ studyzone:
     provider: ${NOTIFICATION_PROVIDER:MOCK}
   payments:
     gateway-mode: ${PAYMENT_GATEWAY_MODE:SANDBOX}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}

@@ -20,13 +20,14 @@ During this final audit, **two concrete production defects were identified and r
 | Release Gate | Status | Evidence / Finding |
 | :--- | :--- | :--- |
 | **Exposed Production Secrets** | **PASS** | Full repository regex scan: **0 secrets found**. |
-| **Backend Build & Integration Tests** | **PASS** | `.\mvnw.cmd verify -B`: **7/7 tests passing, 0 failures, 0 skipped** (53.3s). |
-| **Frontend Typecheck, Lint, Unit Tests, Build** | **PASS** | `tsc --noEmit` (0 errors), `next lint` (0 warnings/errors), `vitest` (4/4 passing), `next build` (22/22 routes). |
+| **Backend Build & Integration Tests** | **PASS** | `.\mvnw.cmd verify -B`: **8/8 tests passing, 0 failures, 0 skipped** (39.8s). |
+| **Frontend Typecheck, Lint, Unit Tests, Build** | **PASS** | `tsc --noEmit` (0 errors), `next lint` (0 warnings/errors), `vitest` (4/4 passing), `next build` (`15.5.29`, 22/22 routes). |
 | **Cross-Tenant Data Isolation** | **PASS** | `TenantIsolationAndAuthIntegrationTest` verified; all queries scoped by `TenantContext.tenantId()`. |
 | **Seat Overlap & Swap Integrity** | **PASS** | `EXCLUDE USING gist` in `V1__init_schema.sql` + `SchedulingService.swap()` fix verified. |
 | **Financial Ledger & Idempotency** | **PASS** | `NUMERIC(12,2)`, `uq_invoice_idempotency`, `uq_payment_idempotency` verified. |
-| **Backend Code Coverage (>=85% line / >=75% branch)** | **BELOW TARGET** | JaCoCo: **68.20% lines** (`1396/2047`), **32.60% branches** (`134/411`). |
-| **Frontend `npm audit` (Zero Critical/High)** | **OPEN** | `7 vulnerabilities (1 moderate, 3 high, 3 critical)` in `next`, `postcss`, `sharp`, `tinypool`, `zod`. |
+| **Backend Line Coverage (>=85%)** | **PASS** | JaCoCo: **85.49% lines** (`1750/2047`). |
+| **Backend Branch Coverage (>=75%)** | **BELOW TARGET** | JaCoCo: **48.66% branches** (`200/411`). |
+| **Frontend `npm audit` (Zero Critical/High)** | **OPEN (MAJOR UPGRADES)** | `6 vulnerabilities (2 moderate, 2 high, 2 critical)` remaining after `npm audit fix` (Next 16 / Zod 4 / Vitest 5). |
 | **Verified Backup Restoration Drill** | **UNVERIFIED** | Local Docker Desktop daemon offline; isolated PostgreSQL restore drill not executed. |
 | **Load Testing & Dynamic Security Scan (k6 / ZAP)** | **UNVERIFIED** | Not executed locally (Docker offline; live free-tier stress testing prohibited). |
 | **Client Acceptance Sign-Off** | **PENDING** | Client UAT walkthrough required (`UAT_REPORT.md`). |
