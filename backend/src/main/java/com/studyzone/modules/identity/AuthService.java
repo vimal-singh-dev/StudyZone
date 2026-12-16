@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
@@ -40,11 +41,15 @@ public class AuthService {
 
     public static final String REFRESH_COOKIE = "sz_refresh";
     private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final int MAX_RESET_ATTEMPTS = 5;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final TenantRepository tenantRepository;
     private final BranchRepository branchRepository;
     private final UserRepository userRepository;
     private final UserSessionRepository sessionRepository;
+    private final PasswordResetTokenRepository resetTokenRepository;
+    private final PasswordResetEmailSender resetEmailSender;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final boolean cookieSecure;
@@ -55,6 +60,8 @@ public class AuthService {
             BranchRepository branchRepository,
             UserRepository userRepository,
             UserSessionRepository sessionRepository,
+            PasswordResetTokenRepository resetTokenRepository,
+            PasswordResetEmailSender resetEmailSender,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             @Value("${studyzone.security.cookie-secure:false}") boolean cookieSecure,
@@ -63,6 +70,8 @@ public class AuthService {
         this.branchRepository = branchRepository;
         this.userRepository = userRepository;
         this.sessionRepository = sessionRepository;
+        this.resetTokenRepository = resetTokenRepository;
+        this.resetEmailSender = resetEmailSender;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.cookieSecure = cookieSecure;
@@ -201,6 +210,71 @@ public class AuthService {
     }
 
     @Transactional
+    public MessageResponse forgotPassword(ForgotPasswordRequest req) {
+        String email = req.email().trim().toLowerCase();
+        userRepository.findByEmailIgnoreCase(email).stream()
+                .filter(u -> "ACTIVE".equals(u.getStatus()))
+                .findFirst()
+                .ifPresent(user -> {
+                    var existing = resetTokenRepository.findByUserIdAndUsedFalse(user.getId());
+                    existing.forEach(t -> t.setUsed(true));
+                    if (!existing.isEmpty()) {
+                        resetTokenRepository.saveAll(existing);
+                    }
+                    String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+                    PasswordResetToken token = new PasswordResetToken();
+                    token.setTenantId(user.getTenantId());
+                    token.setUserId(user.getId());
+                    token.setCodeHash(sha256(code));
+                    token.setExpiresAt(Instant.now().plus(15, ChronoUnit.MINUTES));
+                    resetTokenRepository.save(token);
+                    resetEmailSender.sendResetCode(user.getEmail(), user.getFullName(), code);
+                });
+        return new MessageResponse("If an account exists for that email, a 6-digit verification code has been sent.");
+    }
+
+    @Transactional(noRollbackFor = BadCredentialsException.class)
+    public MessageResponse resetPassword(ResetPasswordRequest req) {
+        String email = req.email().trim().toLowerCase();
+        User user = userRepository.findByEmailIgnoreCase(email).stream().findFirst()
+                .orElseThrow(() -> new BadCredentialsException("Invalid or expired verification code"));
+        if (!"ACTIVE".equals(user.getStatus())) {
+            throw new BadCredentialsException("Account is not active");
+        }
+
+        PasswordResetToken token = resetTokenRepository
+                .findFirstByUserIdAndUsedFalseAndExpiresAtAfterOrderByCreatedAtDesc(user.getId(), Instant.now())
+                .orElseThrow(() -> new BadCredentialsException("Invalid or expired verification code"));
+
+        if (token.getAttempts() >= MAX_RESET_ATTEMPTS) {
+            token.setUsed(true);
+            resetTokenRepository.save(token);
+            throw new BadCredentialsException("Verification code locked due to too many attempts; request a new code");
+        }
+
+        if (!sha256(req.code().trim()).equals(token.getCodeHash())) {
+            int nextAttempts = token.getAttempts() + 1;
+            token.setAttempts(nextAttempts);
+            if (nextAttempts >= MAX_RESET_ATTEMPTS) {
+                token.setUsed(true);
+            }
+            resetTokenRepository.save(token);
+            throw new BadCredentialsException("Invalid or expired verification code");
+        }
+
+        token.setUsed(true);
+        resetTokenRepository.save(token);
+
+        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
+        userRepository.save(user);
+        sessionRepository.deleteByUserId(user.getId());
+
+        return new MessageResponse("Password has been reset successfully. You can now sign in.");
+    }
+
+    @Transactional
     public StaffDto inviteStaff(InviteStaffRequest req) {
         UUID tenantId = TenantContext.tenantId();
         if (userRepository.findByTenantIdAndEmailIgnoreCase(tenantId, req.email().trim()).isPresent()) {
@@ -296,6 +370,18 @@ public class AuthService {
 
     public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 8) String newPassword) {}
 
+    public record ForgotPasswordRequest(
+            @NotBlank @Email @Pattern(regexp = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "Enter a valid email address") String email
+    ) {}
+
+    public record ResetPasswordRequest(
+            @NotBlank @Email @Pattern(regexp = "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$", message = "Enter a valid email address") String email,
+            @NotBlank @Pattern(regexp = "^\\d{6}$", message = "Enter the 6-digit verification code") String code,
+            @NotBlank @Size(min = 8, max = 100) String newPassword
+    ) {}
+
+    public record MessageResponse(String message) {}
+
     public record InviteStaffRequest(
             @NotBlank String fullName,
             @NotBlank @Email String email,
@@ -359,6 +445,16 @@ class AuthController {
     @PostMapping("/change-password")
     public void changePassword(@Valid @RequestBody AuthService.ChangePasswordRequest req) {
         authService.changePassword(req);
+    }
+
+    @PostMapping("/forgot-password")
+    public AuthService.MessageResponse forgotPassword(@Valid @RequestBody AuthService.ForgotPasswordRequest req) {
+        return authService.forgotPassword(req);
+    }
+
+    @PostMapping("/reset-password")
+    public AuthService.MessageResponse resetPassword(@Valid @RequestBody AuthService.ResetPasswordRequest req) {
+        return authService.resetPassword(req);
     }
 }
 
