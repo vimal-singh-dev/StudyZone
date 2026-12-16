@@ -14,7 +14,6 @@ import {
   Bell,
   BarChart3,
   Settings,
-  ShieldCheck,
   Search,
   LogOut,
   Command,
@@ -35,7 +34,6 @@ const NAV_ITEMS = [
   { href: "/dashboard/attendance", label: "Attendance & QR", icon: QrCode },
   { href: "/dashboard/notifications", label: "Reminders", icon: Bell },
   { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/dashboard/users", label: "Users & Activity", icon: ShieldCheck },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 

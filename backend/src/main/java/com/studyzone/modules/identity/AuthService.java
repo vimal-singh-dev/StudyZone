@@ -223,114 +223,8 @@ public class AuthService {
     }
 
     public List<StaffDto> listStaff() {
-        UUID tenantId = TenantContext.tenantId();
-        var activeSessions = sessionRepository
-                .findByTenantIdAndRevokedFalseAndExpiresAtAfterOrderByCreatedAtDesc(tenantId, Instant.now());
-        var countByUser = activeSessions.stream()
-                .collect(java.util.stream.Collectors.groupingBy(UserSession::getUserId, java.util.stream.Collectors.counting()));
-        return userRepository.findByTenantIdOrderByCreatedAtDesc(tenantId)
-                .stream().map(u -> StaffDto.from(u, countByUser.getOrDefault(u.getId(), 0L))).toList();
-    }
-
-    @Transactional
-    public StaffDto updateStaff(UUID id, UpdateStaffRequest req) {
-        UUID tenantId = TenantContext.tenantId();
-        User u = userRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        if (req.fullName() != null && !req.fullName().isBlank()) {
-            u.setFullName(req.fullName().trim());
-        }
-        if (req.phone() != null) {
-            u.setPhone(req.phone().isBlank() ? null : req.phone().trim());
-        }
-        if (req.branchId() != null) {
-            u.setBranchId(req.branchId());
-        }
-        if (req.role() != null) {
-            if (req.role() == Role.PLATFORM_SUPER_ADMIN) {
-                throw new BusinessRuleException("Cannot assign platform super administrator role");
-            }
-            if (u.getId().equals(TenantContext.userId()) && u.getRole() == Role.BUSINESS_OWNER && req.role() != Role.BUSINESS_OWNER) {
-                throw new BusinessRuleException("Cannot demote your own business owner account");
-            }
-            u.setRole(req.role());
-        }
-        if (req.status() != null && !req.status().isBlank()) {
-            String nextStatus = req.status().trim().toUpperCase();
-            if (!nextStatus.equals("ACTIVE") && !nextStatus.equals("INACTIVE") && !nextStatus.equals("SUSPENDED")) {
-                throw new BusinessRuleException("Invalid user status: " + nextStatus);
-            }
-            if (u.getId().equals(TenantContext.userId()) && !"ACTIVE".equals(nextStatus)) {
-                throw new BusinessRuleException("Cannot deactivate your own account");
-            }
-            u.setStatus(nextStatus);
-            if (!"ACTIVE".equals(nextStatus)) {
-                revokeAllUserSessions(tenantId, u.getId());
-            }
-        }
-        u = userRepository.save(u);
-        long activeCount = sessionRepository.findByTenantIdAndUserIdAndRevokedFalse(tenantId, u.getId()).size();
-        return StaffDto.from(u, activeCount);
-    }
-
-    @Transactional
-    public void adminResetPassword(UUID id, AdminResetPasswordRequest req) {
-        UUID tenantId = TenantContext.tenantId();
-        User u = userRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        u.setPasswordHash(passwordEncoder.encode(req.newPassword()));
-        u.setFailedLoginAttempts(0);
-        u.setLockedUntil(null);
-        userRepository.save(u);
-        revokeAllUserSessions(tenantId, u.getId());
-    }
-
-    @Transactional
-    public StaffDto unlockStaff(UUID id) {
-        UUID tenantId = TenantContext.tenantId();
-        User u = userRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        u.setFailedLoginAttempts(0);
-        u.setLockedUntil(null);
-        u = userRepository.save(u);
-        long activeCount = sessionRepository.findByTenantIdAndUserIdAndRevokedFalse(tenantId, u.getId()).size();
-        return StaffDto.from(u, activeCount);
-    }
-
-    public List<ActiveSessionDto> listActiveSessions() {
-        UUID tenantId = TenantContext.tenantId();
-        var usersById = userRepository.findByTenantIdOrderByCreatedAtDesc(tenantId).stream()
-                .collect(java.util.stream.Collectors.toMap(User::getId, u -> u));
-        return sessionRepository.findByTenantIdAndRevokedFalseAndExpiresAtAfterOrderByCreatedAtDesc(tenantId, Instant.now())
-                .stream()
-                .map(s -> {
-                    User u = usersById.get(s.getUserId());
-                    return new ActiveSessionDto(
-                            s.getId(),
-                            s.getUserId(),
-                            u != null ? u.getFullName() : "Unknown",
-                            u != null ? u.getEmail() : "",
-                            u != null ? u.getRole().name() : "",
-                            s.getIpAddress(),
-                            s.getUserAgent(),
-                            s.getCreatedAt(),
-                            s.getExpiresAt()
-                    );
-                }).toList();
-    }
-
-    @Transactional
-    public void revokeSession(UUID sessionId) {
-        UserSession s = sessionRepository.findByIdAndTenantId(sessionId, TenantContext.tenantId())
-                .orElseThrow(() -> new ResourceNotFoundException("Session not found"));
-        s.setRevoked(true);
-        sessionRepository.save(s);
-    }
-
-    private void revokeAllUserSessions(UUID tenantId, UUID userId) {
-        var sessions = sessionRepository.findByTenantIdAndUserIdAndRevokedFalse(tenantId, userId);
-        sessions.forEach(s -> s.setRevoked(true));
-        if (!sessions.isEmpty()) sessionRepository.saveAll(sessions);
+        return userRepository.findByTenantIdOrderByCreatedAtDesc(TenantContext.tenantId())
+                .stream().map(StaffDto::from).toList();
     }
 
     private AuthResponse issueTokens(User user, Tenant tenant, HttpServletRequest httpReq, HttpServletResponse httpRes) {
@@ -416,26 +310,12 @@ public class AuthService {
 
     public record AuthResponse(String accessToken, UserProfileDto user) {}
 
-    public record StaffDto(UUID id, UUID branchId, String fullName, String email, String phone, String role,
-                           String status, int failedLoginAttempts, Instant lockedUntil, Instant lastLoginAt,
-                           long activeSessions) {
+    public record StaffDto(UUID id, UUID branchId, String fullName, String email, String phone, String role, String status) {
         static StaffDto from(User u) {
-            return from(u, 0L);
-        }
-
-        static StaffDto from(User u, long activeSessions) {
             return new StaffDto(u.getId(), u.getBranchId(), u.getFullName(), u.getEmail(), u.getPhone(),
-                    u.getRole().name(), u.getStatus(), u.getFailedLoginAttempts(), u.getLockedUntil(),
-                    u.getLastLoginAt(), activeSessions);
+                    u.getRole().name(), u.getStatus());
         }
     }
-
-    public record UpdateStaffRequest(String fullName, String phone, UUID branchId, Role role, String status) {}
-
-    public record AdminResetPasswordRequest(@NotBlank @Size(min = 8, max = 100) String newPassword) {}
-
-    public record ActiveSessionDto(UUID id, UUID userId, String fullName, String email, String role,
-                                   String ipAddress, String userAgent, Instant connectedAt, Instant expiresAt) {}
 }
 
 @RestController
@@ -501,35 +381,5 @@ class UserController {
     @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
     public AuthService.StaffDto invite(@Valid @RequestBody AuthService.InviteStaffRequest req) {
         return authService.inviteStaff(req);
-    }
-
-    @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
-    public AuthService.StaffDto update(@PathVariable UUID id, @RequestBody AuthService.UpdateStaffRequest req) {
-        return authService.updateStaff(id, req);
-    }
-
-    @PostMapping("/{id}/reset-password")
-    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
-    public void resetPassword(@PathVariable UUID id, @Valid @RequestBody AuthService.AdminResetPasswordRequest req) {
-        authService.adminResetPassword(id, req);
-    }
-
-    @PostMapping("/{id}/unlock")
-    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
-    public AuthService.StaffDto unlock(@PathVariable UUID id) {
-        return authService.unlockStaff(id);
-    }
-
-    @GetMapping("/sessions")
-    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
-    public List<AuthService.ActiveSessionDto> sessions() {
-        return authService.listActiveSessions();
-    }
-
-    @PostMapping("/sessions/{sessionId}/revoke")
-    @PreAuthorize("hasAnyRole('BUSINESS_OWNER','BRANCH_MANAGER')")
-    public void revokeSession(@PathVariable UUID sessionId) {
-        authService.revokeSession(sessionId);
     }
 }

@@ -61,7 +61,7 @@ class ComprehensiveModulesIntegrationTest {
                     .andExpect(jsonPath("$.accessToken").isNotEmpty());
         }
 
-        MvcResult inviteRes = mockMvc.perform(post("/api/v1/users/invite")
+        mockMvc.perform(post("/api/v1/users/invite")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -73,34 +73,6 @@ class ComprehensiveModulesIntegrationTest {
                                   "branchId": "%s"
                                 }
                                 """.formatted(defaultBranchId)))
-                .andExpect(status().isOk())
-                .andReturn();
-        String staffId = objectMapper.readTree(inviteRes.getResponse().getContentAsString()).get("id").asText();
-
-        mockMvc.perform(put("/api/v1/users/" + staffId)
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Front Desk Lead\",\"role\":\"BRANCH_MANAGER\",\"status\":\"ACTIVE\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.fullName").value("Front Desk Lead"));
-
-        mockMvc.perform(post("/api/v1/users/" + staffId + "/reset-password")
-                        .header("Authorization", "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"newPassword\":\"StaffReset123!\"}"))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(post("/api/v1/users/" + staffId + "/unlock")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
-
-        MvcResult sessionsRes = mockMvc.perform(get("/api/v1/users/sessions").header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].email").isNotEmpty())
-                .andReturn();
-        String firstSessionId = objectMapper.readTree(sessionsRes.getResponse().getContentAsString()).get(0).get("id").asText();
-        mockMvc.perform(post("/api/v1/users/sessions/" + firstSessionId + "/revoke")
-                        .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/v1/users").header("Authorization", "Bearer " + token))
