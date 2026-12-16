@@ -38,6 +38,9 @@ spring:
           auth: ${SPRING_MAIL_SMTP_AUTH:true}
           starttls:
             enable: ${SPRING_MAIL_STARTTLS:true}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 management:
   health:
@@ -52,6 +55,9 @@ studyzone:
     cors-allowed-origins: ${FRONTEND_URL}
   notifications:
     provider: ${NOTIFICATION_PROVIDER:MOCK}
+  mail:
+    from: ${MAIL_FROM:${SPRING_MAIL_USERNAME:noreply@studyzone.app}}
+    mock-enabled: ${MAIL_MOCK_ENABLED:false}
   payments:
     gateway-mode: ${PAYMENT_GATEWAY_MODE:SANDBOX}
 

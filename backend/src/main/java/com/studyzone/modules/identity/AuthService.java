@@ -212,25 +212,28 @@ public class AuthService {
     @Transactional
     public MessageResponse forgotPassword(ForgotPasswordRequest req) {
         String email = req.email().trim().toLowerCase();
-        userRepository.findByEmailIgnoreCase(email).stream()
-                .filter(u -> "ACTIVE".equals(u.getStatus()))
+        User user = userRepository.findByEmailIgnoreCase(email).stream()
                 .findFirst()
-                .ifPresent(user -> {
-                    var existing = resetTokenRepository.findByUserIdAndUsedFalse(user.getId());
-                    existing.forEach(t -> t.setUsed(true));
-                    if (!existing.isEmpty()) {
-                        resetTokenRepository.saveAll(existing);
-                    }
-                    String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
-                    PasswordResetToken token = new PasswordResetToken();
-                    token.setTenantId(user.getTenantId());
-                    token.setUserId(user.getId());
-                    token.setCodeHash(sha256(code));
-                    token.setExpiresAt(Instant.now().plus(15, ChronoUnit.MINUTES));
-                    resetTokenRepository.save(token);
-                    resetEmailSender.sendResetCode(user.getEmail(), user.getFullName(), code);
-                });
-        return new MessageResponse("If an account exists for that email, a 6-digit verification code has been sent.");
+                .orElseThrow(() -> new ResourceNotFoundException("No registered account found with this email address"));
+        if (!"ACTIVE".equals(user.getStatus())) {
+            throw new BusinessRuleException("Account is not active. Contact your workspace administrator.");
+        }
+
+        var existing = resetTokenRepository.findByUserIdAndUsedFalse(user.getId());
+        existing.forEach(t -> t.setUsed(true));
+        if (!existing.isEmpty()) {
+            resetTokenRepository.saveAll(existing);
+        }
+        String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+        PasswordResetToken token = new PasswordResetToken();
+        token.setTenantId(user.getTenantId());
+        token.setUserId(user.getId());
+        token.setCodeHash(sha256(code));
+        token.setExpiresAt(Instant.now().plus(15, ChronoUnit.MINUTES));
+        resetTokenRepository.save(token);
+
+        resetEmailSender.sendResetCode(user.getEmail(), user.getFullName(), code);
+        return new MessageResponse("A 6-digit verification code has been sent to " + user.getEmail() + ".");
     }
 
     @Transactional(noRollbackFor = BadCredentialsException.class)

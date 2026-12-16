@@ -16,3 +16,5 @@ studyzone:
     cookie-secure: false
   notifications:
     provider: MOCK
+  mail:
+    mock-enabled: true

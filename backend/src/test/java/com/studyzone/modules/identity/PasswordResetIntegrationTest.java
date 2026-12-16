@@ -41,12 +41,11 @@ class PasswordResetIntegrationTest {
                                 """))
                 .andExpect(status().isOk());
 
-        // Unknown email still returns generic 200 to prevent enumeration
+        // Unregistered email must be rejected with 404 Not Found
         mockMvc.perform(post("/api/v1/auth/forgot-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"nobody@nalanda.test\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(status().isNotFound());
 
         // Registered email triggers 6-digit code delivery
         mockMvc.perform(post("/api/v1/auth/forgot-password")
