@@ -115,10 +115,34 @@ class SchedulingAndAllocationIntegrationTest {
                 .andExpect(status().isConflict());
 
         // 7. Transfer Member 1 from Seat 1 to Seat 2 -> MUST SUCCEED
-        mockMvc.perform(post("/api/v1/allocations/transfer")
+        String transferredId = idOf(mockMvc.perform(post("/api/v1/allocations/transfer")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"allocationId\":\"" + alloc1Id + "\",\"targetSeatId\":\"" + seat2Id + "\",\"reason\":\"Prefers window\"}")).andExpect(status().isOk());
+                        .content("{\"allocationId\":\"" + alloc1Id + "\",\"targetSeatId\":\"" + seat2Id + "\",\"reason\":\"Prefers window\"}")).andExpect(status().isOk()).andReturn());
+
+        // Release transferred allocation so Seat 2 is free for time-window sharing test
+        mockMvc.perform(post("/api/v1/allocations/" + transferredId + "/release")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        // 8. Assign two members to Seat 2 at different non-overlapping times (no shift) -> MUST SUCCEED
+        mockMvc.perform(post("/api/v1/allocations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatId\":\"" + seat2Id + "\",\"memberId\":\"" + m1Id + "\",\"startAt\":\"2027-02-01T08:00:00Z\",\"endAt\":\"2027-02-01T12:00:00Z\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/allocations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatId\":\"" + seat2Id + "\",\"memberId\":\"" + m2Id + "\",\"startAt\":\"2027-02-01T13:00:00Z\",\"endAt\":\"2027-02-01T17:00:00Z\"}"))
+                .andExpect(status().isOk());
+
+        // Overlapping custom time window -> MUST FAIL WITH 409 CONFLICT
+        mockMvc.perform(post("/api/v1/allocations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"seatId\":\"" + seat2Id + "\",\"memberId\":\"" + m2Id + "\",\"startAt\":\"2027-02-01T11:00:00Z\",\"endAt\":\"2027-02-01T15:00:00Z\"}"))
+                .andExpect(status().isConflict());
     }
 
     private String idOf(MvcResult res) throws Exception {

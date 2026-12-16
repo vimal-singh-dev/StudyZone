@@ -67,6 +67,11 @@ interface PlanOption {
   durationUnit: string;
 }
 
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function LiveFloorPlanPage() {
   const [branchId, setBranchId] = useState<string>("");
   const [rooms, setRooms] = useState<RoomOption[]>([]);
@@ -86,6 +91,10 @@ export default function LiveFloorPlanPage() {
   const [assignMemberId, setAssignMemberId] = useState<string>("");
   const [assignShiftId, setAssignShiftId] = useState<string>("");
   const [assignPlanId, setAssignPlanId] = useState<string>("");
+  const [assignStartAt, setAssignStartAt] = useState<string>(() => toLocalDateTimeInput(new Date()));
+  const [assignEndAt, setAssignEndAt] = useState<string>(() =>
+    toLocalDateTimeInput(new Date(Date.now() + 30 * 86400 * 1000))
+  );
   const [regForm, setRegForm] = useState({ fullName: "", mobile: "", email: "", examCategory: "" });
 
   // Transfer & Change Plan state
@@ -160,8 +169,12 @@ export default function LiveFloorPlanPage() {
         });
         membershipId = ms.id;
       }
-      const now = new Date();
-      const end = new Date(now.getTime() + 30 * 86400 * 1000);
+      const startDate = new Date(assignStartAt);
+      const endDate = new Date(assignEndAt);
+      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+        setMsg("End date & time must be after start date & time.");
+        return;
+      }
       await apiFetch("/allocations", {
         method: "POST",
         body: JSON.stringify({
@@ -169,8 +182,8 @@ export default function LiveFloorPlanPage() {
           memberId: assignMemberId,
           membershipId,
           shiftId: assignShiftId || null,
-          startAt: now.toISOString(),
-          endAt: end.toISOString(),
+          startAt: startDate.toISOString(),
+          endAt: endDate.toISOString(),
         }),
       });
       setMsg(`Assigned seat ${selected.seatCode}.`);
@@ -211,8 +224,12 @@ export default function LiveFloorPlanPage() {
         });
         membershipId = ms.id;
       }
-      const now = new Date();
-      const end = new Date(now.getTime() + 30 * 86400 * 1000);
+      const startDate = new Date(assignStartAt);
+      const endDate = new Date(assignEndAt);
+      if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+        setMsg("End date & time must be after start date & time.");
+        return;
+      }
       await apiFetch("/allocations", {
         method: "POST",
         body: JSON.stringify({
@@ -220,8 +237,8 @@ export default function LiveFloorPlanPage() {
           memberId: newMember.id,
           membershipId,
           shiftId: assignShiftId || null,
-          startAt: now.toISOString(),
-          endAt: end.toISOString(),
+          startAt: startDate.toISOString(),
+          endAt: endDate.toISOString(),
         }),
       });
       setRegForm({ fullName: "", mobile: "", email: "", examCategory: "" });
@@ -439,8 +456,26 @@ export default function LiveFloorPlanPage() {
                           <span className="font-medium">{a.memberName}</span>
                           <span className="font-mono text-muted">{a.memberCode}</span>
                         </div>
-                        <div className="text-[11px] text-muted">
-                          Current Plan: <span className="font-medium text-ink">{a.planName || "None"}</span>
+                        <div className="text-[11px] text-muted space-y-0.5">
+                          <div>
+                            Current Plan: <span className="font-medium text-ink">{a.planName || "None"}</span>
+                          </div>
+                          <div>
+                            Shift:{" "}
+                            <span className="font-medium text-ink">
+                              {a.shiftId
+                                ? shifts.find((s) => s.id === a.shiftId)?.name || "Shift"
+                                : "Full Day"}
+                            </span>
+                          </div>
+                          <div>
+                            Time:{" "}
+                            <span className="font-mono text-ink">
+                              {new Date(a.startAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
+                              {" – "}
+                              {new Date(a.endAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
+                            </span>
+                          </div>
                         </div>
 
                         {/* Transfer Seat */}
@@ -563,6 +598,26 @@ export default function LiveFloorPlanPage() {
                             </option>
                           ))}
                         </select>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          <label className="text-[11px] text-muted">
+                            Start Date &amp; Time
+                            <input
+                              type="datetime-local"
+                              value={assignStartAt}
+                              onChange={(e) => setAssignStartAt(e.target.value)}
+                              className="mt-0.5 w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                            />
+                          </label>
+                          <label className="text-[11px] text-muted">
+                            End Date &amp; Time
+                            <input
+                              type="datetime-local"
+                              value={assignEndAt}
+                              onChange={(e) => setAssignEndAt(e.target.value)}
+                              className="mt-0.5 w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                            />
+                          </label>
+                        </div>
                         <button
                           onClick={handleAssignExisting}
                           disabled={!assignMemberId}
@@ -618,6 +673,26 @@ export default function LiveFloorPlanPage() {
                             </option>
                           ))}
                         </select>
+                        <div className="grid grid-cols-1 gap-1.5">
+                          <label className="text-[11px] text-muted">
+                            Start Date &amp; Time
+                            <input
+                              type="datetime-local"
+                              value={assignStartAt}
+                              onChange={(e) => setAssignStartAt(e.target.value)}
+                              className="mt-0.5 w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                            />
+                          </label>
+                          <label className="text-[11px] text-muted">
+                            End Date &amp; Time
+                            <input
+                              type="datetime-local"
+                              value={assignEndAt}
+                              onChange={(e) => setAssignEndAt(e.target.value)}
+                              className="mt-0.5 w-full h-8 px-2 border border-border rounded-sm bg-surface text-xs"
+                            />
+                          </label>
+                        </div>
                         <button
                           type="submit"
                           className="w-full h-8 rounded-sm bg-accent text-white text-xs font-medium hover:bg-accent-hover"

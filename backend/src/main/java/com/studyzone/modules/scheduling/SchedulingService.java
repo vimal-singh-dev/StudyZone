@@ -254,7 +254,9 @@ public class SchedulingService {
         int bStart = b.getStartTime().toSecondOfDay();
         int bEnd = b.getEndTime().toSecondOfDay();
         if (b.isCrossesMidnight() || bEnd <= bStart) bEnd += 86400;
-        return aStart < bEnd && bStart < aEnd;
+        if (aStart < bEnd && bStart < aEnd) return true;
+        if (aEnd > 86400 && bStart < (aEnd - 86400)) return true;
+        return bEnd > 86400 && aStart < (bEnd - 86400);
     }
 
     public record CreateShiftRequest(@NotNull UUID branchId, @NotBlank String name,
